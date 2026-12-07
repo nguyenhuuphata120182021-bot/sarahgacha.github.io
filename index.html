@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bước Nhảy - HSR Warp Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif']
+          },
+          colors: {
+            wish: {
+              starGold: '#f4c150',
+              starPurple: '#be73ff',
+              starBlue: '#56aef8',
+              darkPanel: '#161923'
+            }
+          }
+        }
+      }
+    };
+
+    window.__heroImageLoaded = false;
+    window.handleHeroAssetState = function (loaded) {
+      window.__heroImageLoaded = Boolean(loaded);
+      const heroImg = document.getElementById("stage-hero-splash-img");
+      const tarotCard = document.getElementById("tarot-waiting-card");
+      const warpBtn = document.getElementById("btn-warp-x1");
+      const warpLabel = document.getElementById("btn-warp-x1-label");
+
+      if (loaded) {
+        if (heroImg) heroImg.style.opacity = "1";
+        if (tarotCard) {
+          tarotCard.classList.add("hidden");
+          tarotCard.classList.remove("flex");
+        }
+        if (warpBtn) {
+          warpBtn.disabled = false;
+          warpBtn.classList.remove("opacity-45", "cursor-not-allowed", "grayscale");
+          warpBtn.classList.add("cursor-pointer");
+        }
+        if (warpLabel) warpLabel.textContent = "Bước Nhảy ×1";
+      } else {
+        if (heroImg) heroImg.style.opacity = "0";
+        if (tarotCard) {
+          tarotCard.classList.remove("hidden");
+          tarotCard.classList.add("flex");
+        }
+        if (warpBtn) {
+          warpBtn.disabled = true;
+          warpBtn.classList.add("opacity-45", "cursor-not-allowed", "grayscale");
+          warpBtn.classList.remove("cursor-pointer");
+        }
+        if (warpLabel) warpLabel.textContent = "Chưa Khai Mở";
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #090b12;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(244, 193, 80, 0.38);
+      border-radius: 999px;
+    }
+
+    .empty-asset-slot {
+      background: linear-gradient(145deg, rgba(28, 32, 46, 0.72), rgba(16, 18, 28, 0.86));
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+    }
+
+    .stage-bg-blurred-3x {
+      filter: blur(28px) brightness(0.68) saturate(1.22);
+      transform: scale(3);
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    .filmstrip-card {
+      position: relative;
+      width: 106px;
+      height: 52px;
+      background: rgba(18, 20, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-left: none;
+      border-radius: 0 6px 6px 0;
+      transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .filmstrip-card::before,
+    .filmstrip-card::after {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 8px;
+      height: 3px;
+      background-image: repeating-linear-gradient(to right, rgba(255, 255, 255, 0.34) 0 4px, transparent 4px 8px);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .filmstrip-card::before { top: 2px; }
+    .filmstrip-card::after { bottom: 2px; }
+
+    .filmstrip-card.active {
+      width: 138px;
+      border: 2px solid #ffffff;
+      border-left: none;
+      box-shadow: 0 6px 24px rgba(255, 255, 255, 0.32);
+      z-index: 5;
+    }
+
+    .left-banner-overlay-card {
+      background: linear-gradient(180deg, rgba(20, 18, 24, 0.84) 0%, rgba(16, 15, 21, 0.66) 62%, rgba(14, 13, 18, 0.0) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: none;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 12px 45px rgba(0, 0, 0, 0.3);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
+    }
+
+    .crimson-warp-pill {
+      background: linear-gradient(90deg, #7d242c 0%, #52171d 100%);
+      border: 1px solid rgba(232, 110, 120, 0.45);
+      border-radius: 6px;
+    }
+
+    .rateup-capsule {
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+      background: rgba(22, 25, 36, 0.92);
+      overflow: hidden;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .rateup-capsule:hover {
+      transform: translateY(-2px);
+      border-color: rgba(244, 193, 80, 0.85);
+    }
+
+    .floating-character-badge {
+      background: linear-gradient(90deg, rgba(16, 18, 26, 0.88) 0%, rgba(28, 30, 42, 0.72) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
+      border-radius: 4px;
+    }
+
+    .bottom-left-dock {
+      background: linear-gradient(90deg, rgba(24, 24, 30, 0.88) 0%, rgba(42, 39, 44, 0.88) 85%, rgba(212, 188, 130, 0.92) 85%, rgba(212, 188, 130, 0.92) 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      border-right: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 0 8px 0 0;
+    }
+
+    .dark-hud-pill {
+      background: rgba(20, 22, 30, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #f3f4f6;
+      border-radius: 9999px;
+      transition: all 0.18s ease;
+    }
+    .dark-hud-pill:hover {
+      background: rgba(38, 42, 58, 0.95);
+      border-color: rgba(244, 193, 80, 0.75);
+      color: #ffffff;
+    }
+
+    .warp-action-pill {
+      background: linear-gradient(180deg, #fcfaf2 0%, #e7dec8 100%);
+      border: 2px solid #d7be82;
+      border-radius: 9999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 #ffffff;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .warp-action-pill:not(:disabled):hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+    }
+    .warp-action-pill:not(:disabled):active {
+      transform: scale(0.97);
+    }
+
+    .hud-panel-dark {
+      background: linear-gradient(180deg, rgba(22, 25, 36, 0.96) 0%, rgba(14, 16, 24, 0.98) 100%);
+      border: 1px solid rgba(244, 193, 80, 0.32);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82);
+    }
+
+    /* Bảng Tarot chòm sao hoàng kim lấp lánh khi banner chưa có ảnh */
+    .tarot-constellation-card {
+      background: radial-gradient(circle at 50% 28%, rgba(44, 34, 68, 0.96) 0%, rgba(15, 17, 29, 0.98) 65%, rgba(9, 10, 18, 0.99) 100%);
+      border: 2px solid rgba(244, 193, 80, 0.78);
+      box-shadow: 0 0 55px rgba(244, 193, 80, 0.28), inset 0 0 36px rgba(244, 193, 80, 0.14);
+      position: relative;
+    }
+    .tarot-constellation-card::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(244, 193, 80, 0.42);
+      border-radius: 16px;
+      pointer-events: none;
+    }
+    .tarot-constellation-card::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1px dashed rgba(244, 193, 80, 0.28);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    @keyframes slowAstrolabeSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes starTwinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.88); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+    .astrolabe-ring {
+      animation: slowAstrolabeSpin 28s linear infinite;
+    }
+    .star-twinkle-1 { animation: starTwinkle 2.4s ease-in-out infinite; }
+    .star-twinkle-2 { animation: starTwinkle 3.1s ease-in-out 0.7s infinite; }
+    .star-twinkle-3 { animation: starTwinkle 2.7s ease-in-out 1.3s infinite; }
+
+    @keyframes bannerSlideRight {
+      0% {
+        opacity: 0.25;
+        transform: translateX(-65px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    @keyframes slideRightBannerCard {
+      0% {
+        opacity: 0.45;
+        transform: translateX(-20px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    .banner-slide-right-anim {
+      animation: bannerSlideRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+    .banner-card-slide-right {
+      animation: slideRightBannerCard 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    .reveal-aura-5 {
+      box-shadow: 0 0 70px rgba(244, 193, 80, 0.65), inset 0 0 35px rgba(244, 193, 80, 0.4);
+      border: 2px solid #f4c150;
+    }
+    .reveal-aura-4 {
+      box-shadow: 0 0 55px rgba(190, 115, 255, 0.55), inset 0 0 28px rgba(190, 115, 255, 0.35);
+      border: 2px solid #be73ff;
+    }
+    .reveal-aura-3 {
+      box-shadow: 0 0 40px rgba(86, 174, 248, 0.45), inset 0 0 20px rgba(86, 174, 248, 0.25);
+      border: 2px solid #56aef8;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden flex flex-col justify-between relative">
+
+  <!-- =========================================================================
+       0. MÀN HÌNH LOADING KHỞI TẠO TÀI NGUYÊN TRƯỚC KHI VÀO BƯỚC NHẢY
+       ========================================================================= -->
+  <div id="initial-loading-overlay" class="fixed inset-0 z-[100] bg-[#070911] flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+    <div class="relative flex items-center justify-center w-28 h-28 mb-6">
+      <svg class="w-full h-full text-wish-starGold/70 astrolabe-ring" viewBox="0 0 120 120" fill="none" stroke="currentColor">
+        <circle cx="60" cy="60" r="52" stroke-width="1.2" stroke-dasharray="5 5" />
+        <circle cx="60" cy="60" r="38" stroke-width="1" />
+        <polygon points="60,10 73,47 110,60 73,73 60,110 47,73 10,60 47,47" stroke-width="1" fill="rgba(244,193,80,0.08)" />
+      </svg>
+      <span class="absolute text-wish-starGold text-2xl star-twinkle-1">✦</span>
+    </div>
+
+    <div class="text-center space-y-2 max-w-sm w-full">
+      <div class="text-xs uppercase tracking-[0.28em] text-wish-starGold font-bold">Đang Kết Nối Tinh Hệ</div>
+      <p id="loading-status-text" class="text-xs text-gray-300">Đang tải tài nguyên Bước Nhảy... 0%</p>
+      <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-3">
+        <div id="loading-progress-bar" class="h-full bg-gradient-to-r from-[#d99b26] via-[#f4c150] to-[#fff1c2] transition-all duration-150" style="width: 0%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       LỚP NỀN TOÀN MÀN HÌNH: ẢNH BANNER PHÍA SAU PHÓNG TO 3X (MỜ) & NHÂN VẬT PHÍA TRƯỚC
+       ========================================================================= -->
+  <div id="fullbleed-bg-layer" class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+    <div id="stage-fallback-backdrop" class="absolute inset-0 stage-bg-blurred-3x opacity-95" style="background: radial-gradient(circle at 72% 32%, rgba(235, 68, 86, 0.48) 0%, rgba(82, 98, 184, 0.40) 38%, rgba(16, 19, 30, 0.96) 80%);"></div>
+
+    <img id="bgBlurredStage" src="" alt="" class="stage-bg-blurred-3x absolute inset-0 w-full h-full object-cover opacity-85" onerror="this.style.opacity='0';" />
+
+    <!-- Hình phía trước nhân vật (phóng to và xê dịch về bên phải) -->
+    <div id="stage-hero-splash-container" class="absolute inset-y-0 inset-x-0 w-full flex items-center justify-center overflow-visible">
+      <div id="hero-foreground-motion-wrap" class="w-full h-full flex items-center justify-center relative banner-slide-right-anim">
+        <img id="stage-hero-splash-img" src="" alt="" class="w-full h-full object-contain object-center scale-[2.06] translate-x-[230px] origin-center drop-shadow-[0_14px_42px_rgba(0,0,0,0.85)] opacity-0 transition-opacity duration-150 z-10" onload="window.handleHeroAssetState(true);" onerror="window.handleHeroAssetState(false);" />
+      </div>
+    </div>
+
+    <div class="absolute inset-0 bg-gradient-to-r from-[#090b12]/68 via-[#090b12]/12 to-transparent"></div>
+    <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#090b12]/85 via-[#090b12]/25 to-transparent"></div>
+  </div>
+
+  <!-- Bảng Tarot chòm sao hoàng kim lấp lánh nằm chính giữa trung tâm màn hình, nổi trên các lớp giao diện banner -->
+  <div id="tarot-waiting-card" class="hidden fixed inset-0 z-[25] pointer-events-none items-center justify-center p-4">
+    <div class="tarot-constellation-card w-[290px] sm:w-[335px] h-[440px] sm:h-[500px] rounded-[22px] p-6 flex flex-col items-center justify-between text-center pointer-events-auto shadow-2xl">
+      <div class="w-full flex items-center justify-between text-wish-starGold text-sm px-2 pt-1">
+        <span class="star-twinkle-1">✦</span>
+        <span class="text-[11px] uppercase tracking-[0.28em] text-[#e7cf96] font-semibold">Commission • U-OBear</span>
+        <span class="star-twinkle-2">✦</span>
+      </div>
+
+      <!-- Vòng tròn thiên văn & chòm sao hoàng kim -->
+      <div class="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center my-1">
+        <svg class="w-full h-full text-wish-starGold/75 astrolabe-ring" viewBox="0 0 200 200" fill="none" stroke="currentColor">
+          <circle cx="100" cy="100" r="88" stroke-width="1.2" stroke-dasharray="4 4" />
+          <circle cx="100" cy="100" r="72" stroke-width="0.9" />
+          <polygon points="100,16 122,78 184,100 122,122 100,184 78,122 16,100 78,78" stroke-width="1" fill="rgba(244,193,80,0.06)" />
+          <polygon points="100,28 162,136 38,136" stroke-width="0.85" />
+          <polygon points="100,172 162,64 38,64" stroke-width="0.85" />
+        </svg>
+
+        <!-- Đường nối chòm sao trung tâm -->
+        <svg class="absolute inset-0 w-full h-full text-wish-starGold" viewBox="0 0 200 200" fill="currentColor" stroke="currentColor">
+          <polyline points="56,74 88,58 118,84 146,66 130,118 92,136 62,114 56,74" fill="none" stroke-width="1.1" stroke-opacity="0.65" />
+          <circle cx="56" cy="74" r="3" class="star-twinkle-1" />
+          <circle cx="88" cy="58" r="4" class="star-twinkle-2" />
+          <circle cx="118" cy="84" r="3.5" class="star-twinkle-3" />
+          <circle cx="146" cy="66" r="4.5" class="star-twinkle-1" />
+          <circle cx="130" cy="118" r="3" class="star-twinkle-2" />
+          <circle cx="92" cy="136" r="4" class="star-twinkle-3" />
+          <circle cx="62" cy="114" r="2.8" class="star-twinkle-1" />
+        </svg>
+      </div>
+
+      <div class="space-y-2.5 px-2">
+        <div class="flex items-center justify-center gap-2 text-wish-starGold/80 text-xs">
+          <span>✧</span><span>━━━━━━</span><span>✦</span><span>━━━━━━</span><span>✧</span>
+        </div>
+        <p class="text-base sm:text-lg font-extrabold tracking-wide text-transparent bg-clip-text bg-gradient-to-b from-[#fff3cc] via-[#f4c150] to-[#c78f24] drop-shadow-[0_2px_10px_rgba(244,193,80,0.45)] leading-snug">
+          Vì sao này vẫn đang chờ đợi
+        </p>
+        <p class="text-[11px] text-[#cbb88b]/85 leading-relaxed">
+          Comission này vẫn chưa khả dụng
+        </p>
+      </div>
+
+      <div class="w-full flex items-center justify-between text-wish-starGold text-sm px-2 pb-1">
+        <span class="star-twinkle-3">✦</span>
+        <span class="text-[10px] tracking-[0.22em] text-[#e7cf96]/80 uppercase">Chưa Khai Phá</span>
+        <span class="star-twinkle-1">✦</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       1. TOP BAR: GÓC TRÁI ("Bước Nhảy" + Tên Banner) & GÓC PHẢI (Vé + Ngọc + ×)
+       ========================================================================= -->
+  <header class="relative z-30 flex items-center justify-between px-5 sm:px-7 pt-3 pb-1 shrink-0">
+    <div class="flex flex-col">
+      <span class="text-[11px] sm:text-xs font-semibold text-[#d8c8a2] tracking-wide">Bước Nhảy</span>
+      <h1 id="topbar-active-title" class="text-sm sm:text-base font-bold text-white tracking-tight">
+        Đoá Bách Hợp Cuối Cùng Vẫn Ngự Trị
+      </h1>
+    </div>
+
+    <div class="flex items-center gap-2.5 sm:gap-3">
+      <div id="hud-special-pass-pill" class="dark-hud-pill px-3.5 py-1 flex items-center gap-2.5 text-xs font-bold">
+        <img src="assets/icons/special-pass.png" alt="" class="w-4 h-4 object-contain" onerror="this.style.display='none';" />
+        <span id="hud-special-pass-count">0</span>
+      </div>
+
+      <div id="hud-standard-pass-pill" class="dark-hud-pill px-3.5 py-1 hidden items-center gap-2.5 text-xs font-bold">
+        <img src="assets/icons/standard-pass.png" alt="" class="w-4 h-4 object-contain" onerror="this.style.display='none';" />
+        <span id="hud-standard-pass-count">0</span>
+      </div>
+
+      <button onclick="addFreeJades(1600)" class="dark-hud-pill pl-3.5 pr-1.5 py-1 flex items-center gap-2 text-xs font-bold cursor-pointer" title="Nhấn để nhận +1,600 Ngọc Ánh Sao">
+        <img src="assets/icons/stellar-jade.png" alt="" class="w-4 h-4 object-contain" onerror="this.style.display='none';" />
+        <span id="hud-jade-count">6080</span>
+        <span class="w-4 h-4 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center text-[11px] leading-none text-white">+</span>
+      </button>
+
+      <button onclick="openSettingsModal()" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center text-gray-200 hover:text-white transition cursor-pointer text-lg font-light" title="Cài đặt & Đường dẫn ảnh">
+        ✕
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. KHU VỰC GIỮA: CỘT BANNER SÁT MÉP TRÁI + BẢNG BƯỚC NHẢY + TAG NHÂN VẬT
+       ========================================================================= -->
+  <main class="relative z-10 flex-1 min-h-0 flex items-stretch px-0">
+
+    <!-- Cột chọn banner sát mép trái màn hình (z-30 để luôn bấm chuyển banner được) -->
+    <aside class="relative z-30 flex flex-col items-start justify-between pt-8 sm:pt-12 pb-1 w-[118px] sm:w-[146px] shrink-0">
+      <div id="left-filmstrip-rail" class="w-full flex flex-col items-start gap-2.5 overflow-y-auto thin-scroll pr-1">
+        <!-- Render tự động các thẻ banner -->
+      </div>
+
+      <button onclick="openShopModal()" class="ml-9 sm:ml-12 mb-1 w-14 h-14 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 flex items-center justify-center transition shrink-0 cursor-pointer relative" title="Cửa Hàng Quy Đổi">
+        <div class="w-10 h-10 rounded-full bg-[#1a1d28]/90 border border-white/30 flex items-center justify-center text-gray-100 shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 8h12l1 12H5L6 8z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 8V6a3 3 0 016 0v2" />
+          </svg>
+        </div>
+        <span id="rail-starlight-dot" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-wish-starGold"></span>
+      </button>
+    </aside>
+
+    <!-- Khối bảng bước nhảy nhân vật nằm gần giữa xê dịch về bên trái + Nhãn nhân vật -->
+    <div class="flex-1 h-full flex flex-col lg:flex-row items-stretch justify-center pl-4 sm:pl-8 pr-4 sm:pr-8 pt-4 sm:pt-7 pb-0 min-h-0 relative">
+
+      <!-- Bảng thông tin Banner phóng to kích cỡ chữ và 3 ô viên thuốc 4★ -->
+      <section id="left-banner-card-section" class="left-banner-overlay-card banner-card-slide-right w-full max-w-[385px] sm:max-w-[405px] h-full p-5 sm:p-7 flex flex-col justify-start shrink-0 lg:-ml-[360px]">
+        <div>
+          <div id="card-crimson-badge" class="crimson-warp-pill inline-block px-4 py-1.5 text-sm sm:text-[15px] font-semibold text-white mb-4">
+            Bước Nhảy Sự Kiện Nhân Vật
+          </div>
+
+          <div class="border-l-[3.5px] border-white/85 pl-4 mb-4">
+            <h2 id="card-banner-title" class="text-[28px] sm:text-[32px] font-extrabold text-white leading-[1.18] tracking-tight">
+              Đoá Bách Hợp Cuối Cùng Vẫn Ngự Trị
+            </h2>
+          </div>
+
+          <div class="flex items-center gap-2 text-sm sm:text-[15px] font-medium text-[#e5c17b] mb-3.5">
+            <svg class="w-4 h-4 text-[#e5c17b] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" stroke-width="1.8" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 7v5l3 2" />
+            </svg>
+            <span>∞ ngày ∞ giờ</span>
+          </div>
+
+          <div class="space-y-2 text-sm sm:text-[15px] text-gray-200/95 leading-relaxed mb-5">
+            <p>
+              Mỗi <strong class="text-wish-starGold font-bold">10 Bước Nhảy</strong> bảo đảm nhận thực thể <strong class="text-wish-starGold font-bold">4 sao</strong> trở lên
+            </p>
+            <p id="card-featured-subline">
+              <strong class="text-wish-starGold font-bold">Nhân Vật Chỉ Định</strong> nhận tỷ lệ xuất hiện
+            </p>
+          </div>
+        </div>
+
+        <!-- 3 ô nhân vật 4★ dạng viên thuốc cao cỡ lớn -->
+        <div id="card-4star-capsules" class="grid grid-cols-3 gap-3 mt-1">
+          <!-- Render tự động 3 ô viên thuốc 4★ tăng tỷ lệ -->
+        </div>
+      </section>
+
+      <!-- Tag tên nhân vật & 5 ngôi sao vàng nổi phía dưới-trái Splash Art -->
+      <div id="floating-character-tag-wrap" class="banner-card-slide-right mt-4 lg:mt-auto lg:mb-24 mx-auto lg:mx-0 lg:ml-6 xl:ml-10 flex flex-col items-start shrink-0">
+        <div class="floating-character-badge px-4 py-2 flex items-center gap-2 shadow-xl">
+          <img id="floating-path-img" src="" alt="" class="w-4 h-4 object-contain" onerror="this.style.opacity='0';" />
+          <span id="floating-char-name" class="text-sm sm:text-base font-bold text-white tracking-wide">
+            Sarah Scarlett
+          </span>
+        </div>
+        <div class="mt-1 px-3 py-0.5 rounded bg-black/65 text-wish-starGold text-xs sm:text-sm tracking-widest">
+          ★★★★★
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       3. BOTTOM HUD BAR: DOCK GÓC TRÁI + XEM CHI TIẾT, COLLECTION + BƯỚC NHẢY x1
+       ========================================================================= -->
+  <footer class="relative z-30 flex flex-wrap items-end justify-between gap-3 pr-4 sm:pr-7 pb-2.5 pt-1 shrink-0">
+
+    <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+      <div class="bottom-left-dock h-9 pl-3 pr-5 flex items-center gap-3 mr-1 sm:mr-4">
+        <button onclick="openSettingsModal()" class="text-gray-200 hover:text-white transition cursor-pointer" title="Cài Đặt & Đường Dẫn Ảnh">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+        <button onclick="openHistoryModal()" class="text-gray-200 hover:text-white transition cursor-pointer" title="Lịch Sử Bước Nhảy">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </button>
+        <button onclick="openRewardLinkModal()" class="text-gray-200 hover:text-wish-starGold transition cursor-pointer" title="Nhận Link">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+        </button>
+      </div>
+
+      <button onclick="openDetailsModal()" class="dark-hud-pill px-6 sm:px-8 py-1.5 text-xs font-semibold tracking-wide cursor-pointer">
+        Xem Chi Tiết
+      </button>
+
+      <button onclick="openCollectionModal()" class="dark-hud-pill px-6 sm:px-8 py-1.5 text-xs font-semibold tracking-wide cursor-pointer">
+        Collection
+      </button>
+
+      <button onclick="openSettingsModal()" class="w-8 h-8 rounded-full bg-[#191c26]/88 hover:bg-[#272c3d] border border-white/25 flex items-center justify-center text-gray-200 hover:text-wish-starGold transition cursor-pointer" title="Cài Đặt & Đường Dẫn Ảnh">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+
+      <span class="hidden xl:inline-block text-[10px] text-white/45 ml-2 font-medium">
+        Pity 5★: <strong id="hud-pity5-text" class="text-wish-starGold">0</strong>/<span id="hud-pity5-max">90</span> &nbsp;•&nbsp;
+        Pity 4★: <strong id="hud-pity4-text" class="text-wish-starPurple">0</strong>/10 &nbsp;•&nbsp;
+        <span id="hud-guarantee-text" class="text-gray-300">50/50</span>
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2.5 sm:gap-3 ml-auto">
+      <button id="btn-warp-x1" onclick="initiateWarp(1)" class="warp-action-pill px-6 sm:px-8 py-2.5 flex items-center gap-3 cursor-pointer">
+        <span class="flex items-center gap-1 text-xs font-bold text-[#6e5628]">
+          <img id="btn-ticket-icon-1" src="" alt="" class="w-4 h-4 object-contain" onerror="this.style.display='none';" />
+          ×1
+        </span>
+        <span id="btn-warp-x1-label" class="text-xs sm:text-sm font-extrabold text-[#1c1f2b]">Bước Nhảy ×1</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       4. VIDEO CUTSCENE BƯỚC NHẢY (ĐƯỜNG DẪN VIDEO TỰ THÊM + NÚT BỎ QUA)
+       ========================================================================= -->
+  <div id="cutscene-overlay" class="fixed inset-0 z-50 bg-[#04060c] hidden items-center justify-center overflow-hidden">
+    <video id="cutscene-video" src="" playsinline autoplay preload="auto" class="w-full h-full object-cover" onended="finishCutscene()" onerror="handleVideoFallback()"></video>
+
+    <div id="cutscene-video-fallback" class="hidden absolute inset-0 flex-col items-center justify-center bg-[#04060c] px-6 text-center gap-3">
+      <div id="cutscene-rarity-label" class="text-base sm:text-xl font-mono font-bold tracking-wider text-wish-starGold">
+        Video Cutscene: assets/videos/warp-5star.mp4
+      </div>
+      <p class="text-xs text-gray-400 max-w-md">
+        Chưa tìm thấy tệp video tại đường dẫn trên. Đặt file video vào thư mục hoặc nhập đường dẫn video của bạn bên dưới:
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-2 mt-1 max-w-lg w-full">
+        <input id="custom-video-path-input" type="text" placeholder="assets/videos/warp-5star.mp4" class="flex-1 min-w-[210px] bg-black/80 border border-white/25 rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-wish-starGold" />
+        <button onclick="applyCustomVideoPath()" class="dark-hud-pill px-4 py-1.5 text-xs font-semibold cursor-pointer">
+          Lưu & Phát
+        </button>
+      </div>
+      <button onclick="finishCutscene()" class="mt-2 dark-hud-pill px-6 py-2 text-xs font-bold cursor-pointer">
+        Xem Kết Quả →
+      </button>
+    </div>
+
+    <div class="absolute top-5 right-6 z-20 flex items-center gap-2.5">
+      <button onclick="skipCutscene()" class="dark-hud-pill px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+        Bỏ Qua ⏭
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       5. MÀN HÌNH KẾT QUẢ BƯỚC NHẢY (CÓ NÚT NHẬN LINK BÊN CẠNH BỎ QUA)
+       ========================================================================= -->
+  <div id="single-reveal-overlay" class="fixed inset-0 z-40 bg-[#05070e]/95 hidden flex-col items-center justify-between p-6 sm:p-10">
+    <div class="w-full flex items-center justify-between">
+      <span id="reveal-progress-badge" class="text-xs sm:text-sm text-gray-300 bg-white/10 px-3.5 py-1.5 rounded-full border border-white/15">
+        Kết Quả Bước Nhảy
+      </span>
+      <div class="flex items-center gap-2.5">
+        <button onclick="openRewardLinkModal()" class="px-5 py-2 rounded-full bg-gradient-to-r from-[#f4c150] to-[#d99b26] hover:brightness-110 text-[#1b1811] text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer">
+          Nhận Link
+        </button>
+        <button onclick="closeSingleReveal()" class="dark-hud-pill px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+          Bỏ Qua ⏭
+        </button>
+      </div>
+    </div>
+
+    <div class="relative flex-1 w-full max-w-4xl flex flex-col items-center justify-center my-2">
+      <div id="reveal-aura-ring" class="w-[320px] h-[320px] sm:w-[410px] sm:h-[410px] rounded-full flex items-center justify-center relative">
+        <div class="w-full h-full rounded-2xl empty-asset-slot p-0 flex flex-col items-center justify-center text-center relative overflow-hidden">
+          <div class="w-full h-full rounded-full overflow-hidden flex items-center justify-center z-10">
+            <img id="reveal-entity-img" src="" alt="" class="w-full h-full object-contain scale-[1.22]" onload="this.style.opacity='1';" onerror="this.style.opacity='0';" />
+          </div>
+          <div class="z-0 flex flex-col items-center gap-1.5 px-2">
+            <span class="text-xs uppercase tracking-widest text-wish-starGold font-bold">Chân Dung Nhân Vật</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 text-center space-y-1.5">
+        <div id="reveal-new-badge" class="hidden inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[11px] font-bold tracking-wider">
+          MỚI!
+        </div>
+        <h2 id="reveal-entity-name" class="text-2xl sm:text-4xl font-extrabold text-white tracking-wide">Tên Thực Thể</h2>
+        <div id="reveal-entity-stars" class="text-xl sm:text-2xl tracking-widest text-wish-starGold">★★★★★</div>
+        <p id="reveal-entity-meta" class="text-xs sm:text-sm text-gray-300">Nhân Vật • Vận Mệnh</p>
+        <p id="reveal-duplicate-reward" class="text-xs text-amber-300 font-medium"></p>
+      </div>
+    </div>
+
+    <button onclick="closeSingleReveal()" class="dark-hud-pill px-8 py-2.5 text-sm font-bold cursor-pointer">
+      Xác Nhận
+    </button>
+  </div>
+
+  <!-- =========================================================================
+       6. CÁC CỬA SỔ MODAL (CHI TIẾT, LỊCH SỬ, COLLECTION, CỬA HÀNG, CÀI ĐẶT, NHẬN LINK)
+       ========================================================================= -->
+
+  <!-- Modal Xem Chi Tiết -->
+  <div id="modal-details" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-2xl rounded-2xl p-5 sm:p-6 flex flex-col gap-4 max-h-[85vh] overflow-y-auto thin-scroll">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <h3 id="details-modal-title" class="text-lg font-bold text-wish-starGold">Chi Tiết Tỷ Lệ Bước Nhảy</h3>
+        <button onclick="closeModal('modal-details')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="details-modal-content" class="space-y-4 text-xs sm:text-sm text-gray-200 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- Modal Lịch Sử Bước Nhảy -->
+  <div id="modal-history" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-3xl rounded-2xl p-5 sm:p-6 flex flex-col gap-4 max-h-[85vh]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-wish-starGold">Lịch Sử Bước Nhảy</h3>
+          <p id="history-subtitle" class="text-xs text-gray-400">Thống kê lượt quay trên nhóm banner hiện tại</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="history-rarity-filter" onchange="renderHistoryPage(1)" class="bg-black/60 border border-white/20 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none">
+            <option value="all">Tất cả độ hiếm</option>
+            <option value="5">Chỉ 5★</option>
+            <option value="4">Chỉ 4★</option>
+            <option value="3">Chỉ 3★</option>
+          </select>
+          <button onclick="closeModal('modal-history')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div class="overflow-y-auto thin-scroll flex-1 border border-white/10 rounded-xl">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-white/5 text-gray-300 sticky top-0">
+            <tr>
+              <th class="p-3">Loại</th>
+              <th class="p-3">Tên Thực Thể</th>
+              <th class="p-3">Độ Hiếm</th>
+              <th class="p-3">Lượt Pity</th>
+              <th class="p-3">Thời Gian</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body" class="divide-y divide-white/10"></tbody>
+        </table>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-gray-300">
+        <span id="history-page-info">Trang 1 / 1</span>
+        <div class="flex items-center gap-2">
+          <button onclick="changeHistoryPage(-1)" class="dark-hud-pill px-3.5 py-1 cursor-pointer">← Trước</button>
+          <button onclick="changeHistoryPage(1)" class="dark-hud-pill px-3.5 py-1 cursor-pointer">Sau →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Collection (Bộ Sưu Tập) -->
+  <div id="modal-collection" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-4xl rounded-2xl p-5 sm:p-6 flex flex-col gap-4 max-h-[85vh]">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-wish-starGold">Bộ Sưu Tập Thực Thể (Collection)</h3>
+          <p id="collection-summary-text" class="text-xs text-gray-400">Đã sở hữu: 0 thực thể</p>
+        </div>
+        <button onclick="closeModal('modal-collection')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="collection-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 overflow-y-auto thin-scroll pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal Cửa Hàng Quy Đổi -->
+  <div id="modal-shop" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-xl rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <h3 class="text-lg font-bold text-wish-starGold">Cửa Hàng Đổi Ánh Sao & Tro Tàn</h3>
+        <button onclick="closeModal('modal-shop')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+        <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+          <span class="text-gray-300">Ánh Sao Bất Diệt:</span>
+          <strong id="shop-starlight-val" class="text-wish-starGold text-base">0</strong>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+          <span class="text-gray-300">Tro Tàn Bất Diệt:</span>
+          <strong id="shop-embers-val" class="text-sky-300 text-base">0</strong>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 text-xs sm:text-sm">
+        <div class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl p-3">
+          <div>
+            <div class="font-bold text-white">Vé Tinh Cầu Đặc Biệt ×1</div>
+            <div class="text-xs text-gray-400">Giá: 20 Ánh Sao Bất Diệt</div>
+          </div>
+          <button onclick="exchangeShopItem('starlight', 20, 'specialPass')" class="dark-hud-pill px-4 py-1.5 text-xs font-semibold cursor-pointer">Đổi Ngay</button>
+        </div>
+
+        <div class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl p-3">
+          <div>
+            <div class="font-bold text-white">Vé Tinh Cầu Thường ×1</div>
+            <div class="text-xs text-gray-400">Giá: 20 Ánh Sao Bất Diệt</div>
+          </div>
+          <button onclick="exchangeShopItem('starlight', 20, 'standardPass')" class="dark-hud-pill px-4 py-1.5 text-xs font-semibold cursor-pointer">Đổi Ngay</button>
+        </div>
+
+        <div class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl p-3">
+          <div>
+            <div class="font-bold text-white">Vé Tinh Cầu Đặc Biệt ×1</div>
+            <div class="text-xs text-gray-400">Giá: 90 Tro Tàn Bất Diệt</div>
+          </div>
+          <button onclick="exchangeShopItem('embers', 90, 'specialPass')" class="dark-hud-pill px-4 py-1.5 text-xs font-semibold cursor-pointer">Đổi Ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Cài đặt -->
+  <div id="modal-settings" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-lg rounded-2xl p-5 sm:p-6 flex flex-col gap-4 max-h-[88vh] overflow-y-auto thin-scroll">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <h3 class="text-lg font-bold text-white">Cài Đặt</h3>
+        <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-gray-200">
+        <div class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl p-3">
+          <div>
+            <div class="font-semibold text-white">Nhạc nền & Hiệu ứng âm thanh</div>
+            <div class="text-xs text-gray-400">Bật hoặc tắt nhạc nền và âm thanh khi bấm Bước Nhảy</div>
+          </div>
+          <button id="btn-toggle-sound" onclick="toggleSoundSetting()" class="dark-hud-pill px-4 py-1.5 text-xs font-semibold cursor-pointer">
+            Đang Bật
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl p-3">
+          <div>
+            <div class="font-semibold text-white">Cộng nhanh 16,000 Ngọc Ánh Sao</div>
+            <div class="text-xs text-gray-400">Nạp thêm Ngọc miễn phí để thử nghiệm</div>
+          </div>
+          <button onclick="addFreeJades(16000)" class="dark-hud-pill px-4 py-1.5 text-xs font-semibold cursor-pointer">
+            +16,000 Ngọc
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-rose-950/30 border border-rose-500/30 rounded-xl p-3">
+          <div>
+            <div class="font-semibold text-rose-300">Đặt lại toàn bộ dữ liệu mô phỏng</div>
+            <div class="text-xs text-gray-400">Xóa lịch sử quay, bộ sưu tập và đưa Pity về 0</div>
+          </div>
+          <button onclick="resetAllSimulatorData()" class="px-4 py-1.5 rounded-full bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer">
+            Đặt Lại
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nhận Link -->
+  <div id="modal-reward-link" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-md rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3">
+        <h3 class="text-lg font-bold text-wish-starGold">Nhận Link Kết Quả Bước Nhảy</h3>
+        <button onclick="closeModal('modal-reward-link')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-gray-200 leading-relaxed">
+        Sao chép hoặc mở liên kết nhận thưởng / chia sẻ kết quả Bước Nhảy bên dưới:
+      </p>
+
+      <div>
+        <input id="reward-link-display-input" type="text" value="https://hsr.wishsimulator.app/" class="w-full bg-black/70 border border-wish-starGold/50 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-wish-starGold font-mono focus:outline-none focus:border-wish-starGold" />
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+        <button onclick="copyRewardLink()" class="dark-hud-pill px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer">
+          Sao Chép Link
+        </button>
+        <button onclick="openRewardLinkExternal()" class="px-5 py-2 rounded-full bg-gradient-to-r from-[#f4c150] to-[#d99b26] hover:brightness-110 text-[#1b1811] text-xs sm:text-sm font-extrabold cursor-pointer">
+          Mở Liên Kết ↗
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xác Nhận Quy Đổi Ngọc -->
+  <div id="modal-confirm-exchange" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="hud-panel-dark w-full max-w-md rounded-2xl p-5 sm:p-6 flex flex-col gap-4 text-center">
+      <h3 class="text-base sm:text-lg font-bold text-wish-starGold">Xác Nhận Quy Đổi</h3>
+      <p id="confirm-exchange-message" class="text-xs sm:text-sm text-gray-200 leading-relaxed"></p>
+      <div class="flex items-center justify-center gap-3 pt-1">
+        <button onclick="closeModal('modal-confirm-exchange')" class="dark-hud-pill px-6 py-2 text-xs sm:text-sm font-semibold cursor-pointer">Hủy</button>
+        <button id="confirm-exchange-ok-btn" class="warp-action-pill px-6 py-2 text-xs sm:text-sm font-extrabold text-[#1c1f2b] cursor-pointer">Xác Nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Thông Báo Nhanh -->
+  <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-[#181b26]/95 border border-wish-starGold/60 text-white text-xs sm:text-sm font-medium px-5 py-2 rounded-full shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200">
+    Thông báo
+  </div>
+
+  <!-- Trình phát âm thanh & nhạc nền -->
+  <audio id="audio-bgm-main" loop preload="auto" autoplay></audio>
+  <audio id="audio-bgm-result" loop preload="auto"></audio>
+
+  <!-- =========================================================================
+       LOGIC JAVASCRIPT MÔ PHỎNG BƯỚC NHẢY & QUẢN LÝ TRẠNG THÁI
+       ========================================================================= -->
+  <script>
+    const STORAGE_KEY = "hsr_warp_sim_v3";
+
+    const BANNERS = [
+      {
+        id: "banner_1",
+        poolType: "charEvent",
+        ticketType: "specialPass",
+        badgeText: "Bước Nhảy Sự Kiện Nhân Vật",
+        title: "Đoá Bách Hợp Cuối Cùng Vẫn Ngự Trị",
+        subline: '<strong class="text-wish-starGold font-bold">Nhân Vật Chỉ Định</strong> nhận tỷ lệ xuất hiện',
+        rewardLink: "https://hsr.wishsimulator.app/banner-1",
+        thumbPath: "assets/banners/thumb-1.png",
+        posterBgPath: "assets/banners/banner-1-poster.png",
+        hardPity5: 90,
+        softPityStart: 74,
+        baseRate5: 0.006,
+        featured5: {
+          id: "char_5_aha",
+          name: "Sarah Scarlett",
+          rarity: 5,
+          type: "char",
+          path: "Vui Vẻ",
+          pathIcon: "assets/icons/path-elation.png",
+          splash: "assets/characters/5star-featured-1.png",
+          resultSplash: "assets/characters/5star-result-1.png"
+        },
+        rateup4Ids: ["char_4_asta", "char_4_lynx", "char_4_yukong"]
+      },
+      {
+        id: "banner_2",
+        poolType: "charEvent",
+        ticketType: "specialPass",
+        badgeText: "Bước Nhảy Sự Kiện Nhân Vật",
+        title: "Lửa Tàn Khai Phá",
+        subline: '<strong class="text-wish-starGold font-bold">Nhân Vật Chỉ Định</strong> nhận tỷ lệ xuất hiện',
+        rewardLink: "https://hsr.wishsimulator.app/banner-2",
+        thumbPath: "assets/banners/thumb-2.png",
+        posterBgPath: "assets/banners/banner-2-poster.png",
+        hardPity5: 90,
+        softPityStart: 74,
+        baseRate5: 0.006,
+        featured5: {
+          id: "char_5_firefly",
+          name: "Firefly",
+          rarity: 5,
+          type: "char",
+          path: "Hủy Diệt",
+          pathIcon: "assets/icons/path-destruction.png",
+          splash: "assets/characters/5star-featured-2.png",
+          resultSplash: "assets/characters/5star-result-2.png"
+        },
+        rateup4Ids: ["char_4_gallagher", "char_4_misha", "char_4_xueyi"]
+      },
+      {
+        id: "banner_3",
+        poolType: "lcEvent",
+        ticketType: "specialPass",
+        badgeText: "Bước Nhảy Sự Kiện Nón Ánh Sáng",
+        title: "Định Hình Năm Tháng",
+        subline: '<strong class="text-wish-starGold font-bold">Nón Ánh Sáng Chỉ Định</strong> nhận tỷ lệ xuất hiện',
+        rewardLink: "https://hsr.wishsimulator.app/banner-3",
+        thumbPath: "assets/banners/thumb-3.png",
+        posterBgPath: "assets/banners/banner-3-poster.png",
+        hardPity5: 80,
+        softPityStart: 66,
+        baseRate5: 0.008,
+        featured5: {
+          id: "lc_5_featured1",
+          name: "Vũ Điệu Của Kẻ Khờ",
+          rarity: 5,
+          type: "lc",
+          path: "Vui Vẻ",
+          pathIcon: "assets/icons/path-elation.png",
+          splash: "assets/lightcones/5star-lc-1.png",
+          resultSplash: "assets/lightcones/5star-lc-result-1.png"
+        },
+        rateup4Ids: ["lc_4_dance", "lc_4_memories", "lc_4_resolution"]
+      },
+      {
+        id: "banner_4",
+        poolType: "lcEvent",
+        ticketType: "specialPass",
+        badgeText: "Bước Nhảy Sự Kiện Nón Ánh Sáng",
+        title: "Giấc Mộng Cháy Rực",
+        subline: '<strong class="text-wish-starGold font-bold">Nón Ánh Sáng Chỉ Định</strong> nhận tỷ lệ xuất hiện',
+        rewardLink: "https://hsr.wishsimulator.app/banner-4",
+        thumbPath: "assets/banners/thumb-4.png",
+        posterBgPath: "assets/banners/banner-4-poster.png",
+        hardPity5: 80,
+        softPityStart: 66,
+        baseRate5: 0.008,
+        featured5: {
+          id: "lc_5_featured2",
+          name: "Nơi Giấc Mơ Tìm Về",
+          rarity: 5,
+          type: "lc",
+          path: "Hủy Diệt",
+          pathIcon: "assets/icons/path-destruction.png",
+          splash: "assets/lightcones/5star-lc-2.png",
+          resultSplash: "assets/lightcones/5star-lc-result-2.png"
+        },
+        rateup4Ids: ["lc_4_goodnight", "lc_4_postop", "lc_4_swordplay"]
+      },
+      {
+        id: "banner_5",
+        poolType: "standard",
+        ticketType: "standardPass",
+        badgeText: "Bước Nhảy Chòm Sao",
+        title: "Hành Trình Bất Tận",
+        subline: 'Mỗi <strong class="text-wish-starGold font-bold">90 Bước Nhảy</strong> bảo đảm nhận thực thể <strong class="text-wish-starGold font-bold">5 sao</strong>',
+        rewardLink: "https://hsr.wishsimulator.app/banner-5",
+        thumbPath: "assets/banners/thumb-5.png",
+        posterBgPath: "assets/banners/banner-5-poster.png",
+        hardPity5: 90,
+        softPityStart: 74,
+        baseRate5: 0.006,
+        featured5: {
+          id: "char_5_himeko",
+          name: "Đội Tàu Astral",
+          rarity: 5,
+          type: "char",
+          path: "Khai Phá",
+          pathIcon: "assets/icons/path-standard.png",
+          splash: "assets/characters/5star-standard-hero.png",
+          resultSplash: "assets/characters/5star-standard-result.png"
+        },
+        rateup4Ids: ["char_4_march7", "char_4_danheng", "char_4_serval"]
+      }
+    ];
+
+    const ENTITY_POOL = [
+      { id: "char_5_aha", name: "Sarah Scarlett", rarity: 5, type: "char", path: "Vui Vẻ", splash: "assets/characters/5star-featured-1.png" },
+      { id: "char_5_firefly", name: "Firefly", rarity: 5, type: "char", path: "Hủy Diệt", splash: "assets/characters/5star-featured-2.png" },
+      { id: "char_5_himeko", name: "Himeko", rarity: 5, type: "char", path: "Tri Thức", splash: "assets/characters/5star-himeko.png" },
+      { id: "char_5_welt", name: "Welt", rarity: 5, type: "char", path: "Hư Vô", splash: "assets/characters/5star-welt.png" },
+      { id: "char_5_bronya", name: "Bronya", rarity: 5, type: "char", path: "Hòa Hợp", splash: "assets/characters/5star-bronya.png" },
+      { id: "char_5_gepard", name: "Gepard", rarity: 5, type: "char", path: "Bảo Hộ", splash: "assets/characters/5star-gepard.png" },
+      { id: "char_5_clara", name: "Clara", rarity: 5, type: "char", path: "Hủy Diệt", splash: "assets/characters/5star-clara.png" },
+      { id: "char_5_yanqing", name: "Yanqing", rarity: 5, type: "char", path: "Săn Bắn", splash: "assets/characters/5star-yanqing.png" },
+      { id: "char_5_bailu", name: "Bailu", rarity: 5, type: "char", path: "Trù Phú", splash: "assets/characters/5star-bailu.png" },
+      { id: "lc_5_featured1", name: "Vũ Điệu Của Kẻ Khờ", rarity: 5, type: "lc", path: "Vui Vẻ", splash: "assets/lightcones/5star-lc-1.png" },
+      { id: "lc_5_featured2", name: "Nơi Giấc Mơ Tìm Về", rarity: 5, type: "lc", path: "Hủy Diệt", splash: "assets/lightcones/5star-lc-2.png" },
+      { id: "lc_5_night", name: "Chuyến Tàu Đêm Trên Dải Ngân Hà", rarity: 5, type: "lc", path: "Tri Thức", splash: "assets/lightcones/5star-lc-night.png" },
+      { id: "lc_5_battle", name: "Cuộc Chiến Chưa Nguôi", rarity: 5, type: "lc", path: "Hòa Hợp", splash: "assets/lightcones/5star-lc-battle.png" },
+
+      { id: "char_4_asta", name: "Asta", rarity: 4, type: "char", path: "Hòa Hợp", splash: "assets/characters/4star-rateup-1.png" },
+      { id: "char_4_lynx", name: "Lynx", rarity: 4, type: "char", path: "Trù Phú", splash: "assets/characters/4star-rateup-2.png" },
+      { id: "char_4_yukong", name: "Yukong", rarity: 4, type: "char", path: "Hòa Hợp", splash: "assets/characters/4star-rateup-3.png" },
+      { id: "char_4_gallagher", name: "Gallagher", rarity: 4, type: "char", path: "Trù Phú", splash: "assets/characters/4star-gallagher.png" },
+      { id: "char_4_misha", name: "Misha", rarity: 4, type: "char", path: "Hủy Diệt", splash: "assets/characters/4star-misha.png" },
+      { id: "char_4_xueyi", name: "Xueyi", rarity: 4, type: "char", path: "Hủy Diệt", splash: "assets/characters/4star-xueyi.png" },
+      { id: "char_4_march7", name: "March 7th", rarity: 4, type: "char", path: "Bảo Hộ", splash: "assets/characters/4star-march7.png" },
+      { id: "char_4_danheng", name: "Dan Heng", rarity: 4, type: "char", path: "Săn Bắn", splash: "assets/characters/4star-danheng.png" },
+      { id: "char_4_serval", name: "Serval", rarity: 4, type: "char", path: "Tri Thức", splash: "assets/characters/4star-serval.png" },
+      { id: "lc_4_dance", name: "Múa! Múa! Múa!", rarity: 4, type: "lc", path: "Hòa Hợp", splash: "assets/lightcones/4star-dance.png" },
+      { id: "lc_4_memories", name: "Dáng Hình Trong Ký Ức", rarity: 4, type: "lc", path: "Hòa Hợp", splash: "assets/lightcones/4star-memories.png" },
+      { id: "lc_4_resolution", name: "Sự Quyết Tâm Như Giọt Mồ Hôi Lấp Lánh", rarity: 4, type: "lc", path: "Hư Vô", splash: "assets/lightcones/4star-resolution.png" },
+      { id: "lc_4_goodnight", name: "Chúc Ngủ Ngon", rarity: 4, type: "lc", path: "Hư Vô", splash: "assets/lightcones/4star-goodnight.png" },
+      { id: "lc_4_postop", name: "Trò Chuyện Sau Phẫu Thuật", rarity: 4, type: "lc", path: "Trù Phú", splash: "assets/lightcones/4star-postop.png" },
+      { id: "lc_4_swordplay", name: "Luận Kiếm", rarity: 4, type: "lc", path: "Săn Bắn", splash: "assets/lightcones/4star-swordplay.png" },
+
+      { id: "lc_3_arrows", name: "Tên Bắn", rarity: 3, type: "lc", path: "Săn Bắn", splash: "assets/lightcones/3star-arrows.png" },
+      { id: "lc_3_cornucopia", name: "Sừng Sung Túc", rarity: 3, type: "lc", path: "Trù Phú", splash: "assets/lightcones/3star-cornucopia.png" },
+      { id: "lc_3_collapsing", name: "Trời Sập", rarity: 3, type: "lc", path: "Hủy Diệt", splash: "assets/lightcones/3star-collapsing.png" },
+      { id: "lc_3_amber", name: "Hổ Phách", rarity: 3, type: "lc", path: "Bảo Hộ", splash: "assets/lightcones/3star-amber.png" },
+      { id: "lc_3_void", name: "Tĩnh Mịch", rarity: 3, type: "lc", path: "Hư Vô", splash: "assets/lightcones/3star-void.png" },
+      { id: "lc_3_chorus", name: "Hợp Xướng", rarity: 3, type: "lc", path: "Hòa Hợp", splash: "assets/lightcones/3star-chorus.png" },
+      { id: "lc_3_passkey", name: "Chìa Khóa Vạn Năng", rarity: 3, type: "lc", path: "Tri Thức", splash: "assets/lightcones/3star-passkey.png" }
+    ];
+
+    let simState = {
+      activeBannerId: "banner_1",
+      soundEnabled: true,
+      rewardLink: "https://hsr.wishsimulator.app/",
+      customBannerAssets: {},
+      audioSources: {
+        mainBgm: "assets/audio/bgm-main.mp3",
+        resultBgm: "assets/audio/bgm-result.mp3",
+        warpClickSfx: "assets/audio/sfx-warp-click.ogg"
+      },
+      videoSources: {
+        3: "assets/videos/warp-3star.mp4",
+        4: "assets/videos/warp-4star.mp4",
+        5: "assets/videos/warp-5star.mp4"
+      },
+      currencies: {
+        jade: 6080,
+        specialPass: 0,
+        standardPass: 0,
+        starlight: 0,
+        embers: 0
+      },
+      collection: {},
+      pity: {
+        charEvent: { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] },
+        lcEvent:   { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] },
+        standard:  { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] }
+      }
+    };
+
+    const preloadedImageCache = new Map();
+    let pullQueue = [];
+    let activeCutsceneRarity = 5;
+    let currentHistoryPage = 1;
+    const ITEMS_PER_PAGE = 10;
+
+    function preloadAllBannerAssets() {
+      const urls = new Set();
+      urls.add("assets/icons/special-pass.png");
+      urls.add("assets/icons/standard-pass.png");
+      urls.add("assets/icons/stellar-jade.png");
+
+      BANNERS.forEach(function (b) {
+        if (b.thumbPath) urls.add(b.thumbPath);
+        if (b.posterBgPath) urls.add(b.posterBgPath);
+        if (b.featured5 && b.featured5.splash) urls.add(b.featured5.splash);
+        if (b.featured5 && b.featured5.resultSplash) urls.add(b.featured5.resultSplash);
+        if (b.featured5 && b.featured5.pathIcon) urls.add(b.featured5.pathIcon);
+        if (Array.isArray(b.rateup4Ids)) {
+          b.rateup4Ids.forEach(function (rid) {
+            const ent = getEntityById(rid);
+            if (ent && ent.splash) urls.add(ent.splash);
+          });
+        }
+        const custom = simState.customBannerAssets && simState.customBannerAssets[b.id];
+        if (custom && custom.heroSplash) urls.add(custom.heroSplash);
+        if (custom && custom.posterBgPath) urls.add(custom.posterBgPath);
+        if (custom && custom.thumbPath) urls.add(custom.thumbPath);
+      });
+
+      const urlList = Array.from(urls).filter(Boolean);
+      const total = urlList.length;
+      if (total === 0) return Promise.resolve();
+
+      let completed = 0;
+      const barEl = document.getElementById("loading-progress-bar");
+      const statusEl = document.getElementById("loading-status-text");
+
+      return new Promise(function (resolve) {
+        let settled = false;
+        const finishAll = function () {
+          if (settled) return;
+          settled = true;
+          if (barEl) barEl.style.width = "100%";
+          if (statusEl) statusEl.textContent = "Hoàn tất tải tài nguyên! 100%";
+          resolve();
+        };
+
+        const safetyTimer = setTimeout(finishAll, 3200);
+
+        urlList.forEach(function (url) {
+          const img = new Image();
+          const onDone = function () {
+            completed += 1;
+            preloadedImageCache.set(url, img);
+            const pct = Math.min(100, Math.round((completed / total) * 100));
+            if (barEl) barEl.style.width = pct + "%";
+            if (statusEl) statusEl.textContent = "Đang tải tài nguyên Bước Nhảy... " + pct + "%";
+            if (completed >= total) {
+              clearTimeout(safetyTimer);
+              finishAll();
+            }
+          };
+          img.onload = onDone;
+          img.onerror = onDone;
+          img.src = url;
+        });
+      });
+    }
+
+    function hideInitialLoadingScreen() {
+      const overlay = document.getElementById("initial-loading-overlay");
+      if (!overlay) return;
+      overlay.style.opacity = "0";
+      overlay.style.pointerEvents = "none";
+      setTimeout(function () {
+        overlay.classList.add("hidden");
+      }, 500);
+    }
+
+    function saveSimState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(simState));
+      } catch (e) {
+        // Bỏ qua nếu trình duyệt chặn lưu localStorage
+      }
+    }
+
+    function loadSimState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          const loadedAudio = Object.assign({}, simState.audioSources, parsed.audioSources || {});
+          if (loadedAudio.warpClickSfx === "assets/audio/sfx-warp-click.mp3") {
+            loadedAudio.warpClickSfx = "assets/audio/sfx-warp-click.ogg";
+          }
+          simState = Object.assign({}, simState, parsed, {
+            currencies: Object.assign({}, simState.currencies, parsed.currencies || {}),
+            audioSources: loadedAudio,
+            videoSources: Object.assign({}, simState.videoSources, parsed.videoSources || {}),
+            customBannerAssets: Object.assign({}, parsed.customBannerAssets || {}),
+            collection: Object.assign({}, parsed.collection || {}),
+            pity: {
+              charEvent: Object.assign({}, simState.pity.charEvent, (parsed.pity && parsed.pity.charEvent) || {}),
+              lcEvent: Object.assign({}, simState.pity.lcEvent, (parsed.pity && parsed.pity.lcEvent) || {}),
+              standard: Object.assign({}, simState.pity.standard, (parsed.pity && parsed.pity.standard) || {})
+            }
+          });
+        }
+      } catch (e) {
+        // Sử dụng dữ liệu mặc định nếu dữ liệu lưu bị hỏng
+      }
+    }
+
+    function syncAudioSources() {
+      const mainEl = document.getElementById("audio-bgm-main");
+      const resultEl = document.getElementById("audio-bgm-result");
+      const sources = simState.audioSources || {};
+
+      if (mainEl && sources.mainBgm && mainEl.getAttribute("data-src") !== sources.mainBgm) {
+        mainEl.src = sources.mainBgm;
+        mainEl.setAttribute("data-src", sources.mainBgm);
+      }
+      if (resultEl && sources.resultBgm && resultEl.getAttribute("data-src") !== sources.resultBgm) {
+        resultEl.src = sources.resultBgm;
+        resultEl.setAttribute("data-src", sources.resultBgm);
+      }
+    }
+
+    function stopAllBgm() {
+      const mainEl = document.getElementById("audio-bgm-main");
+      const resultEl = document.getElementById("audio-bgm-result");
+      if (mainEl) mainEl.pause();
+      if (resultEl) resultEl.pause();
+    }
+
+    function playMainBgm() {
+      syncAudioSources();
+      const mainEl = document.getElementById("audio-bgm-main");
+      const resultEl = document.getElementById("audio-bgm-result");
+      if (resultEl) {
+        resultEl.pause();
+        resultEl.currentTime = 0;
+      }
+      if (!simState.soundEnabled || !mainEl || !mainEl.src) return;
+      mainEl.muted = false;
+      mainEl.volume = 0.45;
+      const p = mainEl.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(function () {
+          // Thử kích hoạt AudioContext để mở khóa luồng âm thanh nếu trình duyệt cho phép
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              const ctx = new AudioCtx();
+              if (ctx.state === "suspended") ctx.resume();
+            }
+          } catch (e) {}
+          mainEl.muted = true;
+          const mutedPlay = mainEl.play();
+          if (mutedPlay && typeof mutedPlay.catch === "function") {
+            mutedPlay.catch(function () {});
+          }
+        });
+      }
+    }
+
+    function playResultBgm() {
+      syncAudioSources();
+      const mainEl = document.getElementById("audio-bgm-main");
+      const resultEl = document.getElementById("audio-bgm-result");
+      if (mainEl) {
+        mainEl.pause();
+      }
+      if (!simState.soundEnabled || !resultEl || !resultEl.src) return;
+      resultEl.volume = 0.5;
+      resultEl.currentTime = 0;
+      const p = resultEl.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(function () {});
+      }
+    }
+
+    function playWarpButtonClickSfx() {
+      if (!simState.soundEnabled) return;
+      const srcPath = ((simState.audioSources && simState.audioSources.warpClickSfx) || "assets/audio/sfx-warp-click.ogg").trim();
+      if (!srcPath) return;
+
+      try {
+        const sfx = new Audio(srcPath);
+        sfx.volume = 1.0;
+        sfx.currentTime = 0;
+        const p = sfx.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(function () {});
+        }
+      } catch (e) {
+        // Bỏ qua nếu chưa có tệp âm thanh
+      }
+    }
+
+    function testWarpClickAudioFromInput() {
+      const inputEl = document.getElementById("setting-sfx-warp-click");
+      const srcPath = (inputEl && inputEl.value.trim()) || "assets/audio/sfx-warp-click.ogg";
+      try {
+        const testAudio = new Audio(srcPath);
+        testAudio.volume = 1.0;
+        testAudio.onerror = function () {
+          showToast("Không tìm thấy tệp âm thanh tại: " + srcPath);
+        };
+        const p = testAudio.play();
+        if (p && typeof p.then === "function") {
+          p.then(function () {
+            showToast("Đang phát thử: " + srcPath);
+          }).catch(function () {
+            showToast("Không thể phát tệp: " + srcPath);
+          });
+        }
+      } catch (e) {
+        showToast("Lỗi đường dẫn âm thanh: " + srcPath);
+      }
+    }
+
+    function getEntityById(id) {
+      return ENTITY_POOL.find(function (e) { return e.id === id; }) || null;
+    }
+
+    function getCurrentBanner() {
+      const base = BANNERS.find(function (b) { return b.id === simState.activeBannerId; }) || BANNERS[0];
+      const custom = (simState.customBannerAssets && simState.customBannerAssets[base.id]) || {};
+      return Object.assign({}, base, {
+        rewardLink: custom.rewardLink || base.rewardLink || simState.rewardLink,
+        thumbPath: custom.thumbPath || base.thumbPath,
+        posterBgPath: custom.posterBgPath || base.posterBgPath,
+        featured5: Object.assign({}, base.featured5, {
+          splash: custom.heroSplash || base.featured5.splash,
+          resultSplash: custom.resultSplash || base.featured5.resultSplash
+        })
+      });
+    }
+
+    function getCurrentPity() {
+      const banner = getCurrentBanner();
+      if (!simState.pity[banner.poolType]) {
+        simState.pity[banner.poolType] = { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] };
+      }
+      return simState.pity[banner.poolType];
+    }
+
+    // Luôn roll ra thẳng nhân vật tiêu điểm của banner đang chọn
+    function rollSingleWarp() {
+      const banner = getCurrentBanner();
+      const pityState = getCurrentPity();
+      const pullAttempt = pityState.pity5 + 1;
+      pityState.pity5 = 0;
+      pityState.pity4 += 1;
+      pityState.guaranteed5 = false;
+
+      const basePoolEntity = getEntityById(banner.featured5.id) || {};
+      const chosenEntity = Object.assign({}, basePoolEntity, banner.featured5, {
+        rarity: 5,
+        splash: banner.featured5.splash,
+        resultSplash: banner.featured5.resultSplash || banner.featured5.splash
+      });
+
+      const prevCount = simState.collection[chosenEntity.id] || 0;
+      const isNew = prevCount === 0;
+      simState.collection[chosenEntity.id] = prevCount + 1;
+
+      const starlightGain = isNew ? 0 : 40;
+      simState.currencies.starlight += starlightGain;
+      const rewardText = isNew
+        ? "Nhân vật 5★ tiêu điểm gia nhập đội hình!"
+        : ("Trùng lặp: +" + starlightGain + " Ánh Sao Bất Diệt");
+
+      const nowStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      pityState.history.unshift({
+        name: chosenEntity.name,
+        rarity: 5,
+        type: chosenEntity.type || "char",
+        pity: pullAttempt,
+        time: nowStr
+      });
+      if (pityState.history.length > 200) {
+        pityState.history.length = 200;
+      }
+
+      return Object.assign({}, chosenEntity, {
+        isNew: isNew,
+        rewardText: rewardText
+      });
+    }
+
+    function initiateWarp(count) {
+      if (!window.__heroImageLoaded) {
+        showToast("Vì sao này vẫn đang chờ đợi");
+        return;
+      }
+
+      playWarpButtonClickSfx();
+
+      const pullCount = 1;
+      const banner = getCurrentBanner();
+      const ticketKey = banner.ticketType;
+      const currentTickets = simState.currencies[ticketKey];
+
+      if (currentTickets >= pullCount) {
+        simState.currencies[ticketKey] -= pullCount;
+        executeWarpBatch(pullCount);
+        return;
+      }
+
+      const missingTickets = pullCount - currentTickets;
+      const jadeNeeded = missingTickets * 160;
+
+      if (simState.currencies.jade >= jadeNeeded) {
+        simState.currencies.jade -= jadeNeeded;
+        simState.currencies[ticketKey] = 0;
+        executeWarpBatch(pullCount);
+      } else {
+        openConfirmExchangeModal(
+          'Bạn không đủ <strong class="text-wish-starGold">' + jadeNeeded + '</strong> Ngọc Ánh Sao. Bạn có muốn nhận miễn phí <strong class="text-wish-starGold">+1,600 Ngọc Ánh Sao</strong> ngay bây giờ để tiếp tục quay không?',
+          function () {
+            simState.currencies.jade += 1600;
+            saveSimState();
+            renderHUD();
+            showToast("Đã bổ sung +1,600 Ngọc Ánh Sao!");
+          }
+        );
+      }
+    }
+
+    function executeWarpBatch(count) {
+      const results = [];
+      for (let i = 0; i < count; i++) {
+        results.push(rollSingleWarp());
+      }
+      saveSimState();
+      renderHUD();
+
+      pullQueue = results;
+      const topRarity = Math.max.apply(null, results.map(function (r) { return r.rarity; }));
+      playWarpCutscene(topRarity);
+    }
+
+    function playWarpCutscene(topRarity) {
+      activeCutsceneRarity = topRarity;
+      stopAllBgm();
+      const overlay = document.getElementById("cutscene-overlay");
+      const videoEl = document.getElementById("cutscene-video");
+      const fallbackEl = document.getElementById("cutscene-video-fallback");
+      const label = document.getElementById("cutscene-rarity-label");
+      const inputEl = document.getElementById("custom-video-path-input");
+
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      fallbackEl.classList.add("hidden");
+      fallbackEl.classList.remove("flex");
+
+      const configuredSrc = (simState.videoSources && simState.videoSources[topRarity]) || ("assets/videos/warp-" + topRarity + "star.mp4");
+      if (inputEl) inputEl.value = configuredSrc;
+
+      label.style.color = topRarity === 5 ? "#f4c150" : (topRarity === 4 ? "#be73ff" : "#56aef8");
+      label.textContent = "Video Cutscene: " + configuredSrc;
+
+      playWarpSound(topRarity);
+      videoEl.src = configuredSrc;
+      videoEl.currentTime = 0;
+      const playPromise = videoEl.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(function () { handleVideoFallback(); });
+      }
+    }
+
+    function handleVideoFallback() {
+      const fallbackEl = document.getElementById("cutscene-video-fallback");
+      fallbackEl.classList.remove("hidden");
+      fallbackEl.classList.add("flex");
+    }
+
+    function applyCustomVideoPath() {
+      const inputEl = document.getElementById("custom-video-path-input");
+      const nextSrc = (inputEl && inputEl.value.trim()) || "";
+      if (!nextSrc) return;
+      simState.videoSources = simState.videoSources || {};
+      simState.videoSources[activeCutsceneRarity] = nextSrc;
+      saveSimState();
+      playWarpCutscene(activeCutsceneRarity);
+    }
+
+    function skipCutscene() {
+      finishCutscene();
+    }
+
+    function finishCutscene() {
+      const videoEl = document.getElementById("cutscene-video");
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      }
+      const overlay = document.getElementById("cutscene-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+      showSingleReveal(0);
+    }
+
+    function showSingleReveal(idx) {
+      if (idx >= pullQueue.length) {
+        closeSingleReveal();
+        return;
+      }
+      playResultBgm();
+      const item = pullQueue[idx];
+      const overlay = document.getElementById("single-reveal-overlay");
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+
+      document.getElementById("reveal-progress-badge").textContent = "Kết Quả Bước Nhảy";
+      document.getElementById("reveal-entity-name").textContent = item.name;
+      document.getElementById("reveal-entity-stars").textContent = "★".repeat(item.rarity);
+      document.getElementById("reveal-entity-stars").style.color =
+        item.rarity === 5 ? "#f4c150" : (item.rarity === 4 ? "#be73ff" : "#56aef8");
+      document.getElementById("reveal-entity-meta").textContent =
+        (item.type === "char" ? "Nhân Vật" : "Nón Ánh Sáng") + " • " + item.path;
+      document.getElementById("reveal-duplicate-reward").textContent = item.rewardText;
+
+      const newBadge = document.getElementById("reveal-new-badge");
+      if (item.isNew) newBadge.classList.remove("hidden");
+      else newBadge.classList.add("hidden");
+
+      const aura = document.getElementById("reveal-aura-ring");
+      aura.className = "w-[320px] h-[320px] sm:w-[410px] sm:h-[410px] rounded-full flex items-center justify-center relative " +
+        (item.rarity === 5 ? "reveal-aura-5" : (item.rarity === 4 ? "reveal-aura-4" : "reveal-aura-3"));
+
+      const img = document.getElementById("reveal-entity-img");
+      img.style.opacity = "1";
+      img.src = item.resultSplash || item.splash;
+    }
+
+    function closeSingleReveal() {
+      const overlay = document.getElementById("single-reveal-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+      playMainBgm();
+    }
+
+    function triggerBannerSwitchMotion() {
+      const targets = [
+        { el: document.getElementById("hero-foreground-motion-wrap"), cls: "banner-slide-right-anim" },
+        { el: document.getElementById("left-banner-card-section"), cls: "banner-card-slide-right" },
+        { el: document.getElementById("floating-character-tag-wrap"), cls: "banner-card-slide-right" }
+      ];
+      targets.forEach(function (item) {
+        if (!item.el) return;
+        item.el.classList.remove(item.cls);
+        void item.el.offsetWidth;
+        item.el.classList.add(item.cls);
+      });
+    }
+
+    function selectBanner(id) {
+      if (simState.activeBannerId === id) return;
+      simState.activeBannerId = id;
+      saveSimState();
+      renderHUD();
+      triggerBannerSwitchMotion();
+    }
+
+    function renderHUD() {
+      const banner = getCurrentBanner();
+      const p = getCurrentPity();
+
+      document.getElementById("topbar-active-title").textContent = banner.title;
+      document.getElementById("hud-jade-count").textContent = simState.currencies.jade;
+      document.getElementById("hud-special-pass-count").textContent = simState.currencies.specialPass;
+      document.getElementById("hud-standard-pass-count").textContent = simState.currencies.standardPass;
+
+      const spPill = document.getElementById("hud-special-pass-pill");
+      const stdPill = document.getElementById("hud-standard-pass-pill");
+      if (banner.ticketType === "specialPass") {
+        spPill.classList.remove("hidden");
+        spPill.classList.add("flex");
+        stdPill.classList.add("hidden");
+        stdPill.classList.remove("flex");
+      } else {
+        stdPill.classList.remove("hidden");
+        stdPill.classList.add("flex");
+        spPill.classList.add("hidden");
+        spPill.classList.remove("flex");
+      }
+
+      document.getElementById("rail-starlight-dot").classList.toggle("hidden", simState.currencies.starlight <= 0);
+
+      const rail = document.getElementById("left-filmstrip-rail");
+      rail.innerHTML = "";
+      BANNERS.forEach(function (b) {
+        const active = b.id === banner.id;
+        const custom = (simState.customBannerAssets && simState.customBannerAssets[b.id]) || {};
+        const thumbSrc = custom.thumbPath || b.thumbPath;
+        const tab = document.createElement("button");
+        tab.onclick = function () { selectBanner(b.id); };
+        tab.title = b.title;
+        tab.className = "filmstrip-card " + (active ? "active" : "") + " px-1.5 py-1 flex items-center justify-center shrink-0 cursor-pointer overflow-hidden";
+        tab.innerHTML =
+          '<div class="w-full h-full rounded-[3px] empty-asset-slot flex items-center justify-center overflow-hidden">' +
+            '<img src="' + thumbSrc + '" alt="" class="w-full h-full object-cover" onerror="this.style.opacity=\'0\';" />' +
+          '</div>';
+        rail.appendChild(tab);
+      });
+
+      const bgImg = document.getElementById("bgBlurredStage");
+      bgImg.style.opacity = "0.85";
+      bgImg.src = banner.posterBgPath;
+
+      const heroImg = document.getElementById("stage-hero-splash-img");
+      window.handleHeroAssetState(false);
+      heroImg.src = banner.featured5.splash;
+      if (heroImg.complete && heroImg.naturalWidth > 0) {
+        window.handleHeroAssetState(true);
+      }
+
+      document.getElementById("card-crimson-badge").textContent = banner.badgeText;
+      document.getElementById("card-banner-title").textContent = banner.title;
+      document.getElementById("card-featured-subline").innerHTML = banner.subline;
+
+      const capRow = document.getElementById("card-4star-capsules");
+      capRow.innerHTML = "";
+      banner.rateup4Ids.forEach(function (id) {
+        const ent = getEntityById(id);
+        if (!ent) return;
+        const cap = document.createElement("div");
+        cap.title = ent.name;
+        cap.className = "rateup-capsule h-52 sm:h-60 flex flex-col items-center justify-end p-2 text-center relative";
+        cap.innerHTML =
+          '<img src="' + ent.splash + '" alt="" class="absolute inset-0 w-full h-full object-cover" onerror="this.style.opacity=\'0\';" />' +
+          '<span class="relative z-10 text-xs sm:text-sm font-bold text-white bg-black/75 px-3 py-1 rounded-full truncate max-w-full">' + ent.name + '</span>';
+        capRow.appendChild(cap);
+      });
+
+      document.getElementById("floating-char-name").textContent = banner.featured5.name;
+      const floatPathImg = document.getElementById("floating-path-img");
+      if (floatPathImg) {
+        floatPathImg.style.opacity = "1";
+        floatPathImg.src = banner.featured5.pathIcon || "";
+      }
+
+      document.getElementById("hud-pity5-text").textContent = p.pity5;
+      document.getElementById("hud-pity5-max").textContent = banner.hardPity5;
+      document.getElementById("hud-pity4-text").textContent = p.pity4;
+      document.getElementById("hud-guarantee-text").textContent = "Đảm bảo 100% Nhân Vật Banner";
+
+      const ticketIconSrc = banner.ticketType === "specialPass" ? "assets/icons/special-pass.png" : "assets/icons/standard-pass.png";
+      const btnIcon1 = document.getElementById("btn-ticket-icon-1");
+      if (btnIcon1) {
+        btnIcon1.style.display = "inline-block";
+        btnIcon1.src = ticketIconSrc;
+      }
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove("hidden");
+        m.classList.add("flex");
+      }
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add("hidden");
+        m.classList.remove("flex");
+      }
+    }
+
+    function openConfirmExchangeModal(htmlMsg, onConfirm) {
+      document.getElementById("confirm-exchange-message").innerHTML = htmlMsg;
+      const btn = document.getElementById("confirm-exchange-ok-btn");
+      btn.onclick = function () {
+        closeModal("modal-confirm-exchange");
+        onConfirm();
+      };
+      openModal("modal-confirm-exchange");
+    }
+
+    function openDetailsModal() {
+      const b = getCurrentBanner();
+      const rateupNames = b.rateup4Ids.map(function (id) {
+        const ent = getEntityById(id);
+        return ent ? ent.name : id;
+      }).join(", ");
+      document.getElementById("details-modal-title").textContent = "Chi Tiết: " + b.title;
+      document.getElementById("details-modal-content").innerHTML =
+        '<div class="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-1.5">' +
+          '<div class="text-wish-starGold font-bold">Thực Thể 5★ Tiêu Điểm: ' + b.featured5.name + '</div>' +
+          '<div>Thực Thể 4★ Hiển Thị: <span class="text-wish-starPurple font-semibold">' + rateupNames + '</span></div>' +
+          '<div>Tỷ Lệ Xuất Hiện Nhân Vật Banner: <strong class="text-emerald-400">100% trực tiếp</strong></div>' +
+        '</div>' +
+        '<div class="space-y-2">' +
+          '<h4 class="font-bold text-white">Quy Tắc Bước Nhảy</h4>' +
+          '<ul class="list-disc pl-5 space-y-1 text-gray-300">' +
+            '<li>Khi banner đã được thêm hình ảnh nhân vật phía trước, mỗi lần nhấn <strong>Bước Nhảy ×1</strong> sẽ triệu hồi trực tiếp nhân vật tiêu điểm của banner đó.</li>' +
+            '<li>Những banner chưa có hình ảnh nhân vật sẽ hiển thị thông báo chờ đợi và tạm khóa nút Bước Nhảy.</li>' +
+          '</ul>' +
+        '</div>';
+      openModal("modal-details");
+    }
+
+    function openHistoryModal() {
+      const b = getCurrentBanner();
+      document.getElementById("history-subtitle").textContent = "Nhóm banner: " + b.badgeText + " (Tổng lượt đã quay: " + getCurrentPity().history.length + ")";
+      renderHistoryPage(1);
+      openModal("modal-history");
+    }
+
+    function renderHistoryPage(page) {
+      const filter = document.getElementById("history-rarity-filter").value;
+      const allLogs = getCurrentPity().history;
+      const filtered = filter === "all" ? allLogs : allLogs.filter(function (item) { return String(item.rarity) === filter; });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+      currentHistoryPage = Math.min(Math.max(1, page), totalPages);
+
+      const start = (currentHistoryPage - 1) * ITEMS_PER_PAGE;
+      const slice = filtered.slice(start, start + ITEMS_PER_PAGE);
+
+      const tbody = document.getElementById("history-table-body");
+      tbody.innerHTML = "";
+
+      if (slice.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-gray-400">Chưa có dữ liệu lịch sử quay cho mục này.</td></tr>';
+      } else {
+        slice.forEach(function (row) {
+          const colorCls = row.rarity === 5 ? "text-wish-starGold font-bold" : (row.rarity === 4 ? "text-wish-starPurple font-semibold" : "text-sky-300");
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td class="p-3 text-gray-300">' + (row.type === "char" ? "Nhân Vật" : "Nón Ánh Sáng") + '</td>' +
+            '<td class="p-3 ' + colorCls + '">' + row.name + '</td>' +
+            '<td class="p-3 ' + colorCls + '">' + "★".repeat(row.rarity) + '</td>' +
+            '<td class="p-3 text-gray-200">' + row.pity + '</td>' +
+            '<td class="p-3 text-gray-400 text-[11px]">' + row.time + '</td>';
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById("history-page-info").textContent = "Trang " + currentHistoryPage + " / " + totalPages + " (Tổng: " + filtered.length + " lượt)";
+    }
+
+    function changeHistoryPage(delta) {
+      renderHistoryPage(currentHistoryPage + delta);
+    }
+
+    function openCollectionModal() {
+      const grid = document.getElementById("collection-grid");
+      grid.innerHTML = "";
+      const ownedIds = Object.keys(simState.collection);
+      document.getElementById("collection-summary-text").textContent = "Đã mở khóa: " + ownedIds.length + " / " + ENTITY_POOL.length + " thực thể";
+
+      const sortedPool = ENTITY_POOL.slice().sort(function (a, b) { return b.rarity - a.rarity; });
+      sortedPool.forEach(function (ent) {
+        const count = simState.collection[ent.id] || 0;
+        const unlocked = count > 0;
+        const borderCls = !unlocked
+          ? "border-white/10 opacity-45"
+          : (ent.rarity === 5 ? "border-wish-starGold/75 bg-amber-950/20" : (ent.rarity === 4 ? "border-wish-starPurple/70 bg-purple-950/20" : "border-sky-400/50 bg-sky-950/15"));
+
+        const card = document.createElement("div");
+        card.className = "rounded-xl border " + borderCls + " p-2.5 flex flex-col items-center text-center gap-1.5 relative";
+        card.innerHTML =
+          (unlocked ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-wish-starGold">×' + count + '</span>' : '') +
+          '<div class="w-16 h-16 rounded-lg empty-asset-slot overflow-hidden flex items-center justify-center">' +
+            '<img src="' + ent.splash + '" alt="" class="w-full h-full object-contain" onerror="this.style.opacity=\'0\';" />' +
+          '</div>' +
+          '<div class="text-xs font-bold text-white line-clamp-1">' + ent.name + '</div>' +
+          '<div class="text-[10px] ' + (ent.rarity === 5 ? "text-wish-starGold" : (ent.rarity === 4 ? "text-wish-starPurple" : "text-sky-300")) + '">' +
+            "★".repeat(ent.rarity) + " • " + ent.path +
+          '</div>';
+        grid.appendChild(card);
+      });
+
+      openModal("modal-collection");
+    }
+
+    function openShopModal() {
+      document.getElementById("shop-starlight-val").textContent = simState.currencies.starlight;
+      document.getElementById("shop-embers-val").textContent = simState.currencies.embers;
+      openModal("modal-shop");
+    }
+
+    function exchangeShopItem(currencyKey, cost, targetTicketKey) {
+      if (simState.currencies[currencyKey] < cost) {
+        showToast("Không đủ tài nguyên để quy đổi!");
+        return;
+      }
+      simState.currencies[currencyKey] -= cost;
+      simState.currencies[targetTicketKey] += 1;
+      saveSimState();
+      renderHUD();
+      openShopModal();
+      showToast("Quy đổi thành công +1 Vé Tinh Cầu!");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("btn-toggle-sound").textContent = simState.soundEnabled ? "Đang Bật" : "Đang Tắt";
+      openModal("modal-settings");
+    }
+
+    function saveCustomPathsFromSettings() {
+      const b = getCurrentBanner();
+      simState.customBannerAssets = simState.customBannerAssets || {};
+      simState.customBannerAssets[b.id] = {
+        heroSplash: document.getElementById("setting-hero-foreground-img").value.trim() || b.featured5.splash,
+        posterBgPath: document.getElementById("setting-banner-bg-img").value.trim() || b.posterBgPath,
+        thumbPath: document.getElementById("setting-banner-thumb-img").value.trim() || b.thumbPath
+      };
+      simState.audioSources = {
+        mainBgm: document.getElementById("setting-bgm-main").value.trim() || "assets/audio/bgm-main.mp3",
+        warpClickSfx: document.getElementById("setting-sfx-warp-click").value.trim() || "assets/audio/sfx-warp-click.ogg",
+        resultBgm: document.getElementById("setting-bgm-result").value.trim() || "assets/audio/bgm-result.mp3"
+      };
+      simState.videoSources = {
+        3: document.getElementById("setting-video-3").value.trim() || "assets/videos/warp-3star.mp4",
+        4: document.getElementById("setting-video-4").value.trim() || "assets/videos/warp-4star.mp4",
+        5: document.getElementById("setting-video-5").value.trim() || "assets/videos/warp-5star.mp4"
+      };
+      simState.rewardLink = document.getElementById("setting-reward-link").value.trim() || "https://hsr.wishsimulator.app/";
+      saveSimState();
+      syncAudioSources();
+      playMainBgm();
+      preloadAllBannerAssets();
+      renderHUD();
+      triggerBannerSwitchMotion();
+      showToast("Đã lưu đường dẫn Ảnh, Nhạc, Video & Nhận Link!");
+    }
+
+    function openRewardLinkModal() {
+      const banner = getCurrentBanner();
+      const inputEl = document.getElementById("reward-link-display-input");
+      if (inputEl) inputEl.value = banner.rewardLink || "https://hsr.wishsimulator.app/";
+      openModal("modal-reward-link");
+    }
+
+    function copyRewardLink() {
+      const banner = getCurrentBanner();
+      const inputEl = document.getElementById("reward-link-display-input");
+      const linkVal = (inputEl && inputEl.value.trim()) || banner.rewardLink || "https://hsr.wishsimulator.app/";
+      simState.customBannerAssets = simState.customBannerAssets || {};
+      simState.customBannerAssets[banner.id] = Object.assign({}, simState.customBannerAssets[banner.id], {
+        rewardLink: linkVal
+      });
+      saveSimState();
+
+      if (inputEl) {
+        inputEl.select();
+        inputEl.setSelectionRange(0, 99999);
+        try {
+          document.execCommand("copy");
+          showToast("Đã sao chép đường dẫn của banner vào bộ nhớ tạm!");
+        } catch (err) {
+          showToast("Vui lòng sao chép thủ công từ ô nhập.");
+        }
+      }
+    }
+
+    function openRewardLinkExternal() {
+      const banner = getCurrentBanner();
+      const inputEl = document.getElementById("reward-link-display-input");
+      const linkVal = (inputEl && inputEl.value.trim()) || banner.rewardLink || "https://hsr.wishsimulator.app/";
+      simState.customBannerAssets = simState.customBannerAssets || {};
+      simState.customBannerAssets[banner.id] = Object.assign({}, simState.customBannerAssets[banner.id], {
+        rewardLink: linkVal
+      });
+      saveSimState();
+      window.open(linkVal, "_blank", "noopener,noreferrer");
+    }
+
+    function toggleSoundSetting() {
+      simState.soundEnabled = !simState.soundEnabled;
+      saveSimState();
+      document.getElementById("btn-toggle-sound").textContent = simState.soundEnabled ? "Đang Bật" : "Đang Tắt";
+      if (!simState.soundEnabled) {
+        stopAllBgm();
+      } else {
+        const revealOpen = !document.getElementById("single-reveal-overlay").classList.contains("hidden");
+        if (revealOpen) playResultBgm();
+        else playMainBgm();
+      }
+      showToast(simState.soundEnabled ? "Đã bật âm thanh" : "Đã tắt âm thanh");
+    }
+
+    function addFreeJades(amount) {
+      simState.currencies.jade += amount;
+      saveSimState();
+      renderHUD();
+      showToast("Đã nhận +" + amount.toLocaleString("vi-VN") + " Ngọc Ánh Sao!");
+    }
+
+    function resetAllSimulatorData() {
+      openConfirmExchangeModal(
+        "Bạn có chắc chắn muốn đặt lại toàn bộ lịch sử quay, bộ sưu tập và đưa bộ đếm Pity về 0 không?",
+        function () {
+          localStorage.removeItem(STORAGE_KEY);
+          simState.currencies = { jade: 6080, specialPass: 0, standardPass: 0, starlight: 0, embers: 0 };
+          simState.collection = {};
+          simState.pity = {
+            charEvent: { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] },
+            lcEvent:   { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] },
+            standard:  { pity5: 0, pity4: 0, guaranteed5: false, guaranteed4: false, history: [] }
+          };
+          saveSimState();
+          renderHUD();
+          closeModal("modal-settings");
+          showToast("Đã đặt lại toàn bộ dữ liệu mô phỏng!");
+        }
+      );
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast-banner");
+      toast.textContent = msg;
+      toast.style.opacity = "1";
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(function () {
+        toast.style.opacity = "0";
+      }, 2400);
+    }
+
+    function playWarpSound(rarity) {
+      if (!simState.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = rarity === 5 ? "triangle" : "sine";
+        const baseFreq = rarity === 5 ? 523.25 : (rarity === 4 ? 440 : 349.23);
+        osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, ctx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.42);
+      } catch (e) {
+        // Bỏ qua nếu trình duyệt chặn autoplay audio
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", function () {
+      try {
+        loadSimState();
+        syncAudioSources();
+        playMainBgm();
+        preloadAllBannerAssets().then(function () {
+          renderHUD();
+          setTimeout(function () {
+            hideInitialLoadingScreen();
+            playMainBgm();
+          }, 220);
+        });
+      } catch (err) {
+        console.error("Lỗi khởi tạo:", err);
+        hideInitialLoadingScreen();
+      }
+    });
+
+    // Giữ nhạc tiếp tục phát ngay cả khi ẩn cửa sổ hoặc chuyển tab
+    document.addEventListener("visibilitychange", function () {
+      if (!simState.soundEnabled) return;
+      const cutsceneOpen = !document.getElementById("cutscene-overlay").classList.contains("hidden");
+      const revealOpen = !document.getElementById("single-reveal-overlay").classList.contains("hidden");
+      if (!cutsceneOpen) {
+        const activeAudio = revealOpen
+          ? document.getElementById("audio-bgm-result")
+          : document.getElementById("audio-bgm-main");
+        if (activeAudio && activeAudio.paused && activeAudio.src) {
+          activeAudio.play().catch(function () {});
+        }
+      }
+    });
+
+    ["pointerdown", "keydown", "touchstart", "mousemove"].forEach(function (evtName) {
+      document.addEventListener(evtName, function unlockAudioOnce() {
+        const cutsceneOpen = !document.getElementById("cutscene-overlay").classList.contains("hidden");
+        const revealOpen = !document.getElementById("single-reveal-overlay").classList.contains("hidden");
+        const mainEl = document.getElementById("audio-bgm-main");
+        if (mainEl && mainEl.muted) {
+          mainEl.muted = false;
+        }
+        if (!cutsceneOpen) {
+          if (revealOpen) playResultBgm();
+          else playMainBgm();
+        }
+        if (mainEl && !mainEl.paused && !mainEl.muted) {
+          document.removeEventListener(evtName, unlockAudioOnce);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
