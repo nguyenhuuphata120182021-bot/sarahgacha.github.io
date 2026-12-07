@@ -58,7 +58,7 @@
           warpBtn.classList.add("opacity-45", "cursor-not-allowed", "grayscale");
           warpBtn.classList.remove("cursor-pointer");
         }
-        if (warpLabel) warpLabel.textContent = "Chưa Khai Mở";
+        if (warpLabel) warpLabel.textContent = "Chưa Mở";
       }
     };
   </script>
@@ -378,7 +378,7 @@
           Vì sao này vẫn đang chờ đợi
         </p>
         <p class="text-[11px] text-[#cbb88b]/85 leading-relaxed">
-          Comission này vẫn chưa khả dụng
+          Commission chưa khả dụng
         </p>
       </div>
 
@@ -1051,10 +1051,49 @@
     };
 
     const preloadedImageCache = new Map();
+    const preloadedVideoBlobCache = new Map();
+    const videoPreloadPromises = new Map();
     let pullQueue = [];
     let activeCutsceneRarity = 5;
     let currentHistoryPage = 1;
     const ITEMS_PER_PAGE = 10;
+
+    function preloadSingleVideoToBlob(src) {
+      if (!src) return Promise.resolve(null);
+      if (preloadedVideoBlobCache.has(src)) {
+        return Promise.resolve(preloadedVideoBlobCache.get(src));
+      }
+      if (videoPreloadPromises.has(src)) {
+        return videoPreloadPromises.get(src);
+      }
+
+      const task = fetch(src, { cache: "force-cache" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.blob();
+        })
+        .then(function (blob) {
+          if (!blob || blob.size === 0) return null;
+          const blobUrl = URL.createObjectURL(blob);
+          preloadedVideoBlobCache.set(src, blobUrl);
+          return blobUrl;
+        })
+        .catch(function () {
+          return null;
+        });
+
+      videoPreloadPromises.set(src, task);
+      return task;
+    }
+
+    function preloadAllWarpVideos() {
+      const sources = simState.videoSources || {};
+      const videoUrls = [sources[5], sources[4], sources[3]].filter(Boolean);
+      const uniqueUrls = Array.from(new Set(videoUrls));
+      return Promise.all(uniqueUrls.map(function (url) {
+        return preloadSingleVideoToBlob(url);
+      }));
+    }
 
     function preloadAllBannerAssets() {
       const urls = new Set();
@@ -1418,11 +1457,27 @@
       label.textContent = "Video Cutscene: " + configuredSrc;
 
       playWarpSound(topRarity);
-      videoEl.src = configuredSrc;
-      videoEl.currentTime = 0;
-      const playPromise = videoEl.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(function () { handleVideoFallback(); });
+
+      const startPlayback = function (playableSrc) {
+        videoEl.src = playableSrc;
+        videoEl.currentTime = 0;
+        const playPromise = videoEl.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(function () { handleVideoFallback(); });
+        }
+      };
+
+      const cachedBlobUrl = preloadedVideoBlobCache.get(configuredSrc);
+      if (cachedBlobUrl) {
+        startPlayback(cachedBlobUrl);
+      } else {
+        // Nếu đang tải dở vào RAM thì đợi tối đa 1.5s hoặc phát trực tiếp
+        Promise.race([
+          preloadSingleVideoToBlob(configuredSrc),
+          new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1500); })
+        ]).then(function (blobUrl) {
+          startPlayback(blobUrl || configuredSrc);
+        });
       }
     }
 
@@ -1908,6 +1963,8 @@
         loadSimState();
         syncAudioSources();
         playMainBgm();
+        // Kích hoạt tải ngầm các video cutscene vào RAM ngay từ đầu (ưu tiên 5★)
+        preloadAllWarpVideos();
         preloadAllBannerAssets().then(function () {
           renderHUD();
           setTimeout(function () {
