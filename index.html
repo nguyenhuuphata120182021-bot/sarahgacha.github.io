@@ -939,30 +939,38 @@
     let currentHistoryPage = 1;
     const ITEMS_PER_PAGE = 10;
 
+    // Danh sách file ảnh THẬT cần tải trước ở màn hình loading.
+    // Lần sau bạn thêm ảnh mới vào thư mục assets/, chỉ cần dán đường dẫn vào đây.
+    const PRELOAD_IMAGES = [
+      // Icons
+      "assets/icons/special-pass.png",
+      "assets/icons/standard-pass.png",
+      "assets/icons/stellar-jade.png",
+      // Banners
+      "assets/banners/banner-1-poster.webp",
+      "assets/banners/banner-2-poster.webp",
+      "assets/banners/banner-3-poster.webp",
+      "assets/banners/thumb-1.webp",
+      "assets/banners/thumb-2.webp",
+      "assets/banners/thumb-3.webp",
+      // Characters
+      "assets/characters/4star-gallagher.png",
+      "assets/characters/4star-misha.png",
+      "assets/characters/4star-rateup-1.png",
+      "assets/characters/4star-rateup-2.png",
+      "assets/characters/4star-rateup-3.png",
+      "assets/characters/4star-xueyi.png",
+      "assets/characters/5star-featured-1.webp",
+      "assets/characters/5star-featured-2.webp",
+      "assets/characters/5star-result-1.webp",
+      // Lightcones
+      "assets/lightcones/5star-lc-1.webp",
+      "assets/lightcones/5star-lc-result-1.webp"
+    ];
+
     function collectAllAssetUrls() {
-      const imageUrls = new Set([
-        "assets/icons/special-pass.png",
-        "assets/icons/standard-pass.png",
-        "assets/icons/stellar-jade.png"
-      ]);
+      const imageUrls = new Set(PRELOAD_IMAGES);
       const audioUrls = new Set();
-
-      BANNERS.forEach(b => {
-        if (b.thumbPath) imageUrls.add(b.thumbPath);
-        if (b.posterBgPath) imageUrls.add(b.posterBgPath);
-        if (b.featured5?.splash) imageUrls.add(b.featured5.splash);
-        if (b.featured5?.resultSplash) imageUrls.add(b.featured5.resultSplash);
-        if (b.featured5?.pathIcon) imageUrls.add(b.featured5.pathIcon);
-        const custom = simState.customBannerAssets?.[b.id];
-        if (custom?.heroSplash) imageUrls.add(custom.heroSplash);
-        if (custom?.resultSplash) imageUrls.add(custom.resultSplash);
-        if (custom?.posterBgPath) imageUrls.add(custom.posterBgPath);
-        if (custom?.thumbPath) imageUrls.add(custom.thumbPath);
-      });
-
-      ENTITY_POOL.forEach(ent => {
-        if (ent.splash) imageUrls.add(ent.splash);
-      });
 
       if (simState.audioSources?.mainBgm) audioUrls.add(simState.audioSources.mainBgm);
       if (simState.audioSources?.resultBgm) audioUrls.add(simState.audioSources.resultBgm);
