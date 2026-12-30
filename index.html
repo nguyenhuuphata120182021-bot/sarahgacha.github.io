@@ -724,8 +724,8 @@
   </div>
 
   <!-- Trình phát âm thanh & nhạc nền -->
-  <audio id="audio-bgm-main" loop preload="auto" autoplay></audio>
-  <audio id="audio-bgm-result" loop preload="auto"></audio>
+  <audio id="audio-bgm-main" loop preload="none"></audio>
+  <audio id="audio-bgm-result" loop preload="none"></audio>
 
   <script>
     const STORAGE_KEY = "hsr_warp_sim_v3";
@@ -744,8 +744,8 @@
         title: "Đoá Bách Hợp Cuối Cùng Vẫn Ngự Trị",
         subline: '<strong class="text-wish-starGold font-bold">Nhân Vật Chỉ Định</strong> nhận tỷ lệ xuất hiện',
         rewardLink: "https://hsr.wishsimulator.app/banner-1",
-        thumbPath: "assets/banners/thumb-1.webp",
-        posterBgPath: "assets/banners/banner-1-poster.webp",
+        thumbPath: "assets/banners/thumb-1.png",
+        posterBgPath: "assets/banners/banner-1-poster.png",
         videoPath: "assets/videos/warp-banner-1.mp4",
         hardPity5: 90,
         softPityStart: 74,
@@ -770,8 +770,8 @@
         title: "Sơn Hà Nhân Giang Vạn Dặm",
         subline: '<strong class="text-wish-starGold font-bold">Nhân Vật Chỉ Định</strong> nhận tỷ lệ xuất hiện',
         rewardLink: "https://drive.google.com/drive/folders/1ZP0nvFkBlL_KX8h1lcHWnvUUbNZHEshz?usp=sharing",
-        thumbPath: "assets/banners/thumb-2.webp",
-        posterBgPath: "assets/banners/banner-2-poster.webp",
+        thumbPath: "assets/banners/thumb-2.png",
+        posterBgPath: "assets/banners/banner-2-poster.png",
         videoPath: "assets/videos/warp-banner-2.mp4",
         hardPity5: 90,
         softPityStart: 74,
@@ -796,8 +796,8 @@
         title: "Định Hình Năm Tháng",
         subline: '<strong class="text-wish-starGold font-bold">Nón Ánh Sáng Chỉ Định</strong> nhận tỷ lệ xuất hiện',
         rewardLink: "https://hsr.wishsimulator.app/banner-3",
-        thumbPath: "assets/banners/thumb-3.webp",
-        posterBgPath: "assets/banners/banner-3-poster.webp",
+        thumbPath: "assets/banners/thumb-3.png",
+        posterBgPath: "assets/banners/banner-3-poster.png",
         videoPath: "assets/videos/warp-banner-3.mp4",
         hardPity5: 80,
         softPityStart: 66,
@@ -822,8 +822,8 @@
         title: "Giấc Mộng Cháy Rực",
         subline: '<strong class="text-wish-starGold font-bold">Nón Ánh Sáng Chỉ Định</strong> nhận tỷ lệ xuất hiện',
         rewardLink: "https://hsr.wishsimulator.app/banner-4",
-        thumbPath: "assets/banners/thumb-4.webp",
-        posterBgPath: "assets/banners/banner-4-poster.webp",
+        thumbPath: "assets/banners/thumb-4.png",
+        posterBgPath: "assets/banners/banner-4-poster.png",
         videoPath: "assets/videos/warp-banner-4.mp4",
         hardPity5: 80,
         softPityStart: 66,
@@ -848,8 +848,8 @@
         title: "Hành Trình Bất Tận",
         subline: 'Mỗi <strong class="text-wish-starGold font-bold">90 Bước Nhảy</strong> bảo đảm nhận thực thể <strong class="text-wish-starGold font-bold">5 sao</strong>',
         rewardLink: "https://hsr.wishsimulator.app/banner-5",
-        thumbPath: "assets/banners/thumb-5.webp",
-        posterBgPath: "assets/banners/banner-5-poster.webp",
+        thumbPath: "assets/banners/thumb-5.png",
+        posterBgPath: "assets/banners/banner-5-poster.png",
         videoPath: "assets/videos/warp-banner-5.mp4",
         hardPity5: 90,
         softPityStart: 74,
@@ -914,8 +914,8 @@
       rewardLink: "https://hsr.wishsimulator.app/",
       customBannerAssets: {},
       audioSources: {
-        mainBgm: "assets/audio/bgm-main.mp3",
-        resultBgm: "assets/audio/bgm-result.mp3",
+        mainBgm: "",
+        resultBgm: "",
         warpClickSfx: "assets/audio/sfx-warp-click.ogg"
       },
       currencies: {
@@ -1024,7 +1024,7 @@
         audio.addEventListener("canplaythrough", done, { once: true });
         audio.addEventListener("loadeddata", done, { once: true });
         audio.addEventListener("error", done, { once: true });
-        setTimeout(done, 4000);
+        setTimeout(done, 1500);
         audio.src = url;
         audio.load();
       });
@@ -1821,7 +1821,7 @@
             playMainBgm();
             setTimeout(() => {
               dismissLoadingScreen();
-            }, 250);
+            }, 150);
           }
         );
       } catch (err) {
