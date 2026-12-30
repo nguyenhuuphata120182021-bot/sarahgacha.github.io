@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Bước Nhảy - HSR Warp Simulator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -244,6 +244,28 @@
   </style>
 </head>
 <body class="w-screen h-screen overflow-hidden flex flex-col justify-between relative">
+
+  <!-- Màn Hình Tải Toàn Bộ Tài Nguyên -->
+  <div id="global-loading-screen" class="fixed inset-0 z-[100] bg-[#090b12] flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+    <div class="w-full max-w-md flex flex-col items-center text-center gap-5">
+      <div class="w-16 h-16 rounded-full border-4 border-wish-starGold/25 border-t-wish-starGold animate-spin"></div>
+      <div>
+        <div class="text-xs uppercase tracking-[0.25em] text-[#d8c8a2] font-semibold mb-1">Bước Nhảy</div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Đang tải dữ liệu...</h2>
+        <p id="loading-status-text" class="text-xs text-gray-400 mt-1.5 font-mono truncate max-w-[320px]">Đang chuẩn bị danh sách tài nguyên...</p>
+      </div>
+      <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden border border-white/15">
+        <div id="loading-progress-bar" class="h-full bg-gradient-to-r from-[#d99b26] via-[#f4c150] to-[#fff0b3] w-0 transition-all duration-150"></div>
+      </div>
+      <div class="w-full flex items-center justify-between text-xs text-gray-300 font-semibold">
+        <span id="loading-count-text">0 / 0 tệp</span>
+        <span id="loading-percent-text" class="text-wish-starGold">0%</span>
+      </div>
+      <button id="loading-skip-btn" onclick="dismissLoadingScreen()" class="hidden dark-hud-pill px-5 py-1.5 text-xs font-semibold cursor-pointer mt-1">
+        Vào Ngay →
+      </button>
+    </div>
+  </div>
 
   <div id="fullbleed-bg-layer" class="fixed inset-0 z-0 pointer-events-none overflow-hidden">
     <div id="stage-fallback-backdrop" class="absolute inset-0 stage-bg-blurred-3x opacity-95" style="background: radial-gradient(circle at 72% 32%, rgba(235, 68, 86, 0.48) 0%, rgba(82, 98, 184, 0.40) 38%, rgba(16, 19, 30, 0.96) 80%);"></div>
@@ -595,7 +617,7 @@
     </div>
   </div>
 
-  <!-- Modal Cài đặt (không còn ô nhập đường dẫn) -->
+  <!-- Modal Cài đặt -->
   <div id="modal-settings" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
     <div class="hud-panel-dark w-full max-w-lg rounded-2xl p-5 sm:p-6 flex flex-col gap-4 max-h-[88vh] overflow-y-auto thin-scroll">
       <div class="flex items-center justify-between border-b border-white/15 pb-3">
@@ -637,7 +659,7 @@
     </div>
   </div>
 
-  <!-- Modal Nhận Link (có nhập password theo từng banner) -->
+  <!-- Modal Nhận Link -->
   <div id="modal-reward-link" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
     <div class="hud-panel-dark w-full max-w-md rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
       <div class="flex items-center justify-between border-b border-white/15 pb-3">
@@ -917,23 +939,94 @@
     let currentHistoryPage = 1;
     const ITEMS_PER_PAGE = 10;
 
-    function preloadAllBannerAssets() {
-      const urls = new Set();
+    function collectAllAssetUrls() {
+      const imageUrls = new Set([
+        "assets/icons/special-pass.png",
+        "assets/icons/standard-pass.png",
+        "assets/icons/stellar-jade.png"
+      ]);
+      const audioUrls = new Set();
+
       BANNERS.forEach(b => {
-        if (b.thumbPath) urls.add(b.thumbPath);
-        if (b.posterBgPath) urls.add(b.posterBgPath);
-        if (b.featured5?.splash) urls.add(b.featured5.splash);
-        if (b.featured5?.pathIcon) urls.add(b.featured5.pathIcon);
+        if (b.thumbPath) imageUrls.add(b.thumbPath);
+        if (b.posterBgPath) imageUrls.add(b.posterBgPath);
+        if (b.featured5?.splash) imageUrls.add(b.featured5.splash);
+        if (b.featured5?.resultSplash) imageUrls.add(b.featured5.resultSplash);
+        if (b.featured5?.pathIcon) imageUrls.add(b.featured5.pathIcon);
         const custom = simState.customBannerAssets?.[b.id];
-        if (custom?.heroSplash) urls.add(custom.heroSplash);
-        if (custom?.posterBgPath) urls.add(custom.posterBgPath);
-        if (custom?.thumbPath) urls.add(custom.thumbPath);
+        if (custom?.heroSplash) imageUrls.add(custom.heroSplash);
+        if (custom?.resultSplash) imageUrls.add(custom.resultSplash);
+        if (custom?.posterBgPath) imageUrls.add(custom.posterBgPath);
+        if (custom?.thumbPath) imageUrls.add(custom.thumbPath);
       });
-      urls.forEach(url => {
-        if (!url || preloadedImageCache.has(url)) return;
+
+      ENTITY_POOL.forEach(ent => {
+        if (ent.splash) imageUrls.add(ent.splash);
+      });
+
+      if (simState.audioSources?.mainBgm) audioUrls.add(simState.audioSources.mainBgm);
+      if (simState.audioSources?.resultBgm) audioUrls.add(simState.audioSources.resultBgm);
+      if (simState.audioSources?.warpClickSfx) audioUrls.add(simState.audioSources.warpClickSfx);
+
+      return {
+        images: Array.from(imageUrls),
+        audios: Array.from(audioUrls)
+      };
+    }
+
+    function dismissLoadingScreen() {
+      const screen = document.getElementById("global-loading-screen");
+      if (!screen || screen.dataset.dismissed === "true") return;
+      screen.dataset.dismissed = "true";
+      screen.style.opacity = "0";
+      screen.style.pointerEvents = "none";
+      setTimeout(() => {
+        screen.classList.add("hidden");
+      }, 500);
+    }
+
+    function preloadAllBannerAssets(onProgress, onComplete) {
+      const { images, audios } = collectAllAssetUrls();
+      const total = images.length + audios.length;
+      if (total === 0) {
+        if (onComplete) onComplete();
+        return;
+      }
+
+      let loaded = 0;
+      const markDone = (label) => {
+        loaded += 1;
+        if (onProgress) onProgress(loaded, total, label);
+        if (loaded >= total && onComplete) onComplete();
+      };
+
+      images.forEach(url => {
+        if (preloadedImageCache.has(url)) {
+          markDone(url);
+          return;
+        }
         const img = new Image();
+        img.onload = () => markDone(url);
+        img.onerror = () => markDone(url);
         img.src = url;
         preloadedImageCache.set(url, img);
+      });
+
+      audios.forEach(url => {
+        const audio = new Audio();
+        audio.preload = "auto";
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          markDone(url);
+        };
+        audio.addEventListener("canplaythrough", done, { once: true });
+        audio.addEventListener("loadeddata", done, { once: true });
+        audio.addEventListener("error", done, { once: true });
+        setTimeout(done, 4000);
+        audio.src = url;
+        audio.load();
       });
     }
 
@@ -1703,11 +1796,37 @@
       try {
         loadSimState();
         syncAudioSources();
-        playMainBgm();
-        preloadAllBannerAssets();
         renderHUD();
+
+        const barEl = document.getElementById("loading-progress-bar");
+        const countEl = document.getElementById("loading-count-text");
+        const percentEl = document.getElementById("loading-percent-text");
+        const statusEl = document.getElementById("loading-status-text");
+        const skipBtn = document.getElementById("loading-skip-btn");
+
+        const skipTimer = setTimeout(() => {
+          if (skipBtn) skipBtn.classList.remove("hidden");
+        }, 3500);
+
+        preloadAllBannerAssets(
+          (loaded, total, currentUrl) => {
+            const pct = Math.min(100, Math.round((loaded / total) * 100));
+            if (barEl) barEl.style.width = `${pct}%`;
+            if (countEl) countEl.textContent = `${loaded} / ${total} tệp`;
+            if (percentEl) percentEl.textContent = `${pct}%`;
+            if (statusEl) statusEl.textContent = currentUrl;
+          },
+          () => {
+            clearTimeout(skipTimer);
+            playMainBgm();
+            setTimeout(() => {
+              dismissLoadingScreen();
+            }, 250);
+          }
+        );
       } catch (err) {
         console.error("Lỗi khởi tạo:", err);
+        dismissLoadingScreen();
       }
     });
 
@@ -1725,7 +1844,7 @@
       }
     });
 
-    ["pointerdown", "keydown", "touchstart", "mousemove"].forEach(function (evtName) {
+    ["pointerdown", "keydown", "touchstart"].forEach(function (evtName) {
       document.addEventListener(evtName, function unlockAudioOnce() {
         const cutsceneOpen = !document.getElementById("cutscene-overlay").classList.contains("hidden");
         const revealOpen = !document.getElementById("single-reveal-overlay").classList.contains("hidden");
